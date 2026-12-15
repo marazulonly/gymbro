@@ -1107,20 +1107,21 @@ function LiveWorkout({
         <div className="flex flex-col w-full max-w-sm gap-3 mt-2">
           {remainingPending.length > 0 ? (
             <NeuButton 
-              className="w-full text-[var(--color-accent-blue)] font-bold h-12 text-base flex items-center justify-center gap-2"
+              variant="primary"
+              className="w-full h-12 text-base flex items-center justify-center gap-2"
               onClick={handleGoToNextPending}
             >
               <span>Siguiente Ejercicio Pendiente</span>
               <ChevronRight className="w-5 h-5" />
             </NeuButton>
           ) : (
-            <div className="text-center p-3 rounded-2xl bg-emerald-500/10 text-emerald-600 font-bold text-sm">
+            <div className="text-center p-3 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-sm">
               🎉 ¡Felicidades! Completaste todos los ejercicios de la sesión de hoy.
             </div>
           )}
 
           <NeuButton 
-            className="w-full text-[var(--color-accent-green)] font-bold h-12 text-base flex items-center justify-center gap-2"
+            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white hover:text-white border-emerald-600 font-bold h-12 text-base flex items-center justify-center gap-2 shadow-md"
             onClick={() => {
               setIsWorkoutStarted(false);
               setIsExerciseFinished(false);
@@ -1132,7 +1133,7 @@ function LiveWorkout({
           </NeuButton>
 
           <NeuButton 
-            className="w-full text-[var(--color-text-muted)] font-bold h-11 text-sm flex items-center justify-center gap-1.5"
+            className="w-full text-[var(--color-text-main)] font-bold h-11 text-sm flex items-center justify-center gap-1.5"
             onClick={() => {
               setIsWorkoutStarted(false);
               setIsExerciseFinished(false);

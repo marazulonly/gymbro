@@ -39,7 +39,8 @@ import {
   AlertCircle,
   CreditCard,
   ArrowUpDown,
-  MoreHorizontal
+  MoreHorizontal,
+  Link2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { ProfileModal } from "@/components/ProfileModal";
@@ -51,6 +52,7 @@ import { RoutineAccessControlModal } from "@/components/RoutineAccessControlModa
 import { AthleteSubscriptionModal } from "@/components/AthleteSubscriptionModal";
 import { TrainerInvitePromptModal } from "@/components/TrainerInvitePromptModal";
 import { AthleteImportExportModal } from "@/components/AthleteImportExportModal";
+import { InviteLinkModal } from "@/components/InviteLinkModal";
 import { TrainerMembershipsModule } from "@/views/TrainerMembershipsModule";
 import { showToast, requestConfirm } from "@/components/ui/FeedbackOverlay";
 import { Rutina, EjercicioRutina, Usuario, Ejercicio, ModoControlAcceso, SemaforoPago } from "@/types";
@@ -298,6 +300,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
   const [isUsageModalOpen, setIsUsageModalOpen] = useState(false);
   const [isExerciseLogModalOpen, setIsExerciseLogModalOpen] = useState(false);
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
+  const [isInviteLinkModalOpen, setIsInviteLinkModalOpen] = useState(false);
   const [selectedModalAthleteId, setSelectedModalAthleteId] = useState<string | undefined>(undefined);
   const [subscriptionModalAthlete, setSubscriptionModalAthlete] = useState<Usuario | null>(null);
   const [autoOpenPaymentForm, setAutoOpenPaymentForm] = useState<boolean>(false);
@@ -592,7 +595,11 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
               required 
             />
 
-            <NeuButton type="submit" className="mt-2 h-12 text-[var(--color-accent-blue)] font-bold">
+            <NeuButton
+              type="submit"
+              variant="primary"
+              className="mt-2 h-12"
+            >
               Guardar Atleta y Asignar Rutinas
             </NeuButton>
           </form>
@@ -670,6 +677,15 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
               <span className="w-3.5 h-3.5 rounded-full bg-slate-950 ring-1 ring-slate-400 dark:ring-slate-500 shadow-sm" />
             </button>
           </div>
+
+          <NeuButton
+            className="flex text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] px-2.5 sm:px-3 py-1.5 items-center gap-1.5 shadow-sm h-9"
+            onClick={() => setIsInviteLinkModalOpen(true)}
+            title="Invitar a un atleta mediante link por WhatsApp (caduca en 24 horas)"
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            <span>Invitar</span>
+          </NeuButton>
 
           <NeuButton
             className="flex text-xs font-bold text-[var(--color-accent-blue)] px-2.5 sm:px-3 py-1.5 items-center gap-1.5 shadow-neu-flat h-9"
@@ -1331,6 +1347,12 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
         alreadyAssigned={isTargetAlreadyAssigned}
         alreadyPending={!!targetPendingSolicitud}
         pendingDate={targetPendingSolicitud?.fecha_solicitud}
+      />
+
+      <InviteLinkModal
+        isOpen={isInviteLinkModalOpen}
+        onClose={() => setIsInviteLinkModalOpen(false)}
+        trainer={currentUser}
       />
     </div>
   );
@@ -2019,7 +2041,8 @@ function RoutineManager({
               <p>No has añadido ejercicios a esta rutina.</p>
               <NeuButton
                 type="button"
-                className="text-[var(--color-accent-blue)] text-xs font-bold mt-1"
+                variant="primary"
+                className="text-xs px-4 py-2 mt-1"
                 onClick={() => openExercisePicker(null)}
               >
                 Seleccionar de Biblioteca
@@ -2154,7 +2177,8 @@ function RoutineManager({
           <div className="flex gap-3 mt-3">
             <NeuButton
               type="submit"
-              className="flex-1 h-12 text-[var(--color-accent-green)] font-bold text-sm flex items-center justify-center gap-2"
+              variant="primary"
+              className="flex-1 h-12 text-sm flex items-center justify-center gap-2"
               disabled={isSyncing}
             >
               <Save className="w-4 h-4" />
@@ -2162,7 +2186,7 @@ function RoutineManager({
             </NeuButton>
             <NeuButton
               type="button"
-              className="px-4 h-12 text-[var(--color-text-muted)] font-medium text-sm"
+              className="px-4 h-12 text-[var(--color-text-main)] font-semibold text-sm"
               onClick={() => {
                 setIsCreatingNew(false);
                 setEditingRoutineId(null);
@@ -2319,7 +2343,8 @@ function RoutineManager({
 
           {athleteRoutines.length === 0 ? (
             <NeuButton
-              className="flex-1 py-1.5 text-xs text-[var(--color-accent-green)] font-bold flex items-center justify-center gap-1 h-8"
+              variant="primary"
+              className="flex-1 py-1.5 text-xs flex items-center justify-center gap-1 h-8"
               onClick={handleAssignBasePlan}
               disabled={isSyncing}
             >
@@ -2329,7 +2354,7 @@ function RoutineManager({
           ) : (
             <div className="flex items-center gap-2">
               <NeuButton
-                className="px-3 py-1.5 text-xs text-[var(--color-text-muted)] font-medium flex items-center justify-center gap-1 h-8"
+                className="px-3 py-1.5 text-xs text-[var(--color-text-main)] font-semibold flex items-center justify-center gap-1 h-8"
                 onClick={() => setIsCopyModalOpen(true)}
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -2697,7 +2722,8 @@ function RoutineManager({
             </div>
             <div className="flex gap-2 mt-2">
               <NeuButton
-                className="text-[var(--color-accent-green)] text-xs font-bold px-3 py-2 flex items-center gap-1"
+                variant="primary"
+                className="text-xs px-3 py-2 flex items-center gap-1"
                 onClick={handleAssignBasePlan}
                 disabled={isSyncing}
               >
@@ -3069,14 +3095,15 @@ function RoutineManager({
 
               <div className="flex gap-2 mt-2">
                 <NeuButton
-                  className="flex-1 h-11 text-[var(--color-accent-green)] font-bold text-sm flex items-center justify-center gap-2"
+                  variant="primary"
+                  className="flex-1 h-11 text-sm flex items-center justify-center gap-2"
                   onClick={handleSaveQuickParamEdit}
                 >
                   <Check className="w-4 h-4" />
                   Guardar Cambios
                 </NeuButton>
                 <NeuButton
-                  className="px-4 h-11 text-[var(--color-text-muted)] text-sm"
+                  className="px-4 h-11 text-[var(--color-text-main)] font-semibold text-sm"
                   onClick={() => setEditingExerciseParam(null)}
                 >
                   Cancelar
@@ -3138,7 +3165,8 @@ function RoutineManager({
 
               <div className="flex gap-2 mt-2">
                 <NeuButton
-                  className="flex-1 h-11 text-[var(--color-accent-blue)] font-bold text-sm flex items-center justify-center gap-2"
+                  variant="primary"
+                  className="flex-1 h-11 text-sm flex items-center justify-center gap-2 disabled:opacity-45"
                   onClick={handleCopyFromAthlete}
                   disabled={!sourceAthleteIdForCopy || isSyncing}
                 >
@@ -3146,7 +3174,7 @@ function RoutineManager({
                   {isSyncing ? "Copiando..." : "Copiar Rutinas"}
                 </NeuButton>
                 <NeuButton
-                  className="px-4 h-11 text-[var(--color-text-muted)] text-sm"
+                  className="px-4 h-11 text-[var(--color-text-main)] font-semibold text-sm"
                   onClick={() => setIsCopyModalOpen(false)}
                 >
                   Cancelar
@@ -3613,7 +3641,7 @@ function ExercisesLibrary() {
               />
             </div>
 
-            <NeuButton onClick={handleSave} className="mt-2 h-12 text-[var(--color-accent-blue)] font-bold">
+            <NeuButton onClick={handleSave} variant="primary" className="mt-2 h-12">
               Guardar Ejercicio
             </NeuButton>
 

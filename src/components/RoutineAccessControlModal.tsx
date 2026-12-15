@@ -498,7 +498,7 @@ export function RoutineAccessControlModal({
           <NeuButton
             type="button"
             onClick={onClose}
-            className="flex-1 h-11 text-xs text-[var(--color-text-muted)]"
+            className="flex-1 h-11 text-xs font-semibold text-[var(--color-text-main)]"
           >
             Cancelar
           </NeuButton>
@@ -506,11 +506,12 @@ export function RoutineAccessControlModal({
             type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="flex-1 h-11 text-xs font-bold text-[var(--color-accent-blue)] flex items-center justify-center gap-2"
+            variant="primary"
+            className="flex-1 h-11 text-xs flex items-center justify-center gap-2"
           >
             {isSaving ? (
               <>
-                <span className="w-4 h-4 border-2 border-[var(--color-accent-blue)] border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                 <span>Guardando...</span>
               </>
             ) : (

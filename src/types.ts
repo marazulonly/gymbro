@@ -241,4 +241,19 @@ export interface SolicitudEntrenador {
   respondida_at?: string;
 }
 
-
+export interface InvitacionRegistro {
+  id: string;
+  token: string;
+  id_entrenador: string;
+  nombre_entrenador: string;
+  whatsapp_invitado?: string;
+  creado_at: string;
+  creado_timestamp: number;
+  expira_at: string;
+  expira_timestamp: number;
+  usado: boolean;
+  usado_por_id?: string;
+  usado_por_nombre?: string;
+  usado_at?: string;
+  revocado?: boolean;
+}

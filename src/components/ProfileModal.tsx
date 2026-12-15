@@ -3,9 +3,9 @@ import { useStore } from "@/store";
 import { NeuCard } from "./ui/NeuCard";
 import { NeuInput } from "./ui/NeuInput";
 import { NeuButton } from "./ui/NeuButton";
-import { X, Sun, Moon, Palette, Check, Sparkles, Layers, Image as ImageIcon, Upload, Trash2, CheckSquare, Square, Zap, User as UserIcon, Eye, EyeOff } from "lucide-react";
+import { X, Sun, Moon, Palette, Check, Sparkles, Layers, Image as ImageIcon, Upload, Trash2, CheckSquare, Square, Zap, User as UserIcon, Eye, EyeOff, UserCog } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { UIStyle } from "@/types";
+import { UIStyle, Role } from "@/types";
 import { requestConfirm, showToast } from "./ui/FeedbackOverlay";
 
 const ACCENT_PRESETS = [
@@ -47,6 +47,7 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
   const [sexo, setSexo] = useState<'masculino' | 'femenino' | 'otro'>('masculino');
   const [contrasena, setContrasena] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rol, setRol] = useState<Role>('cliente');
   const [id_entrenador, setIdEntrenador] = useState('');
   const [estado_suscripcion, setEstadoSuscripcion] = useState<'activo' | 'inactivo'>('activo');
   const [targetUIStyle, setTargetUIStyle] = useState<UIStyle>('neumorfico');
@@ -66,6 +67,7 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
       setFecha(targetUser.fecha_nacimiento || '');
       setSexo(targetUser.sexo || 'masculino');
       setContrasena(targetUser.contrasena || '');
+      setRol(targetUser.rol || 'cliente');
       setIdEntrenador(targetUser.id_entrenador || '');
       setEstadoSuscripcion(targetUser.estado_suscripcion || 'activo');
       setTargetUIStyle(targetUser.estilo_diseno || 'neumorfico');
@@ -141,8 +143,36 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
       return;
     }
 
+    const canAdminChangeRole = isEditingOther && currentUser?.rol === 'admin' && targetUser.rol !== 'admin';
+    const nextRole: Role = canAdminChangeRole && (rol === 'cliente' || rol === 'entrenador') ? rol : targetUser.rol;
+    const isDemotingTrainer = targetUser.rol === 'entrenador' && nextRole === 'cliente';
+    const assignedAthletes = isDemotingTrainer
+      ? usuarios.filter((u) => u.rol === 'cliente' && u.id_entrenador === targetUser.id)
+      : [];
+
+    if (isDemotingTrainer && assignedAthletes.length > 0) {
+      const confirmed = await requestConfirm({
+        title: 'Cambiar rol a Atleta',
+        message: `${targetUser.nombre} tiene ${assignedAthletes.length} ${assignedAthletes.length === 1 ? 'atleta' : 'atletas'} asignados. Al cambiarlo a Atleta, quedarán sin entrenador asignado. ¿Deseas guardar el cambio?`,
+        confirmText: 'Sí, guardar cambio',
+        cancelText: 'Cancelar',
+      });
+      if (!confirmed) return;
+    }
+
     setIsSaving(true);
     try {
+      if (isDemotingTrainer && assignedAthletes.length > 0) {
+        await Promise.all(
+          assignedAthletes.map((ath) =>
+            updateUsuario({
+              ...ath,
+              id_entrenador: undefined,
+            })
+          )
+        );
+      }
+
       await updateUsuario({
         ...targetUser,
         nombre: nombre.trim(),
@@ -151,16 +181,20 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
         fecha_nacimiento: fecha,
         sexo,
         contrasena,
+        rol: nextRole,
         estado_suscripcion,
-        id_entrenador: targetUser.rol === 'cliente' ? id_entrenador : targetUser.id_entrenador,
+        id_entrenador: nextRole === 'cliente' ? (id_entrenador || undefined) : undefined,
         color_acento: isEditingOther ? targetUser.color_acento : accentColor,
         modo_tema: isEditingOther ? targetUser.modo_tema : themeMode,
         estilo_diseno: isEditingOther ? targetUIStyle : uiStyle,
-        permiso_cambiar_logo: currentUser?.rol === 'admin' ? permisoCambiarLogo : targetUser.permiso_cambiar_logo,
+        permiso_cambiar_logo:
+          currentUser?.rol === 'admin'
+            ? (nextRole === 'entrenador' ? permisoCambiarLogo : false)
+            : targetUser.permiso_cambiar_logo,
         logo_personalizado_url: logoPersonalizadoUrl || undefined,
       });
 
-      if (targetUser.rol === 'cliente' && id_entrenador && id_entrenador !== targetUser.id_entrenador) {
+      if (nextRole === 'cliente' && id_entrenador && id_entrenador !== targetUser.id_entrenador) {
         await assignAthleteToTrainer(targetUser.id, id_entrenador);
       }
       showToast(isEditingOther ? 'Usuario actualizado correctamente.' : 'Ajustes guardados correctamente.', 'success');
@@ -195,7 +229,8 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
   };
 
   // Solo mostrar la opción de cambiar logo si el usuario es entrenador y tiene permiso autorizado por el admin
-  const canTrainerChangeLogo = (targetUser?.rol === 'entrenador' && targetUser.permiso_cambiar_logo) || (currentUser?.rol === 'admin' && targetUser?.rol === 'entrenador');
+  const effectiveRole = isEditingOther && currentUser?.rol === 'admin' && targetUser?.rol !== 'admin' ? rol : targetUser?.rol;
+  const canTrainerChangeLogo = (effectiveRole === 'entrenador' && targetUser?.permiso_cambiar_logo) || (currentUser?.rol === 'admin' && effectiveRole === 'entrenador');
 
   return (
     <AnimatePresence>
@@ -660,6 +695,39 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
                       </div>
                     </div>
 
+                    {isEditingOther && currentUser?.rol === 'admin' && targetUser?.rol !== 'admin' && (
+                      <div className="flex flex-col gap-1.5 w-full">
+                        <span className="text-sm font-medium text-[var(--color-text-muted)] pl-2 flex items-center gap-1.5">
+                          <UserCog className="w-3.5 h-3.5 text-[var(--color-accent-blue)]" />
+                          <span>Rol de la Cuenta</span>
+                        </span>
+                        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)]">
+                          <button
+                            type="button"
+                            onClick={() => setRol('cliente')}
+                            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                              rol === 'cliente'
+                                ? 'bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm'
+                                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]'
+                            }`}
+                          >
+                            Atleta (Cliente)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRol('entrenador')}
+                            className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                              rol === 'entrenador'
+                                ? 'bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm'
+                                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]'
+                            }`}
+                          >
+                            Entrenador
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {(isEditingOther || currentUser?.rol === 'admin') && (
                       <div className="flex flex-col gap-1 w-full">
                         <span className="text-sm font-medium text-[var(--color-text-muted)] pl-2">Suscripción</span>
@@ -674,7 +742,7 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
                       </div>
                     )}
 
-                    {targetUser?.rol === 'cliente' && currentUser?.rol === 'admin' && (
+                    {effectiveRole === 'cliente' && currentUser?.rol === 'admin' && (
                       <div className="flex flex-col gap-1 w-full">
                         <span className="text-sm font-medium text-[var(--color-text-muted)] pl-2">Entrenador Asignado</span>
                         <select 
@@ -683,7 +751,7 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
                           onChange={(e) => setIdEntrenador(e.target.value)}
                         >
                           <option value="">-- Sin Entrenador Asignado --</option>
-                          {usuarios.filter((u) => u.rol === 'entrenador').map((trainer) => (
+                          {usuarios.filter((u) => u.rol === 'entrenador' && u.id !== targetUser?.id).map((trainer) => (
                             <option key={trainer.id} value={trainer.id}>
                               {trainer.nombre}
                             </option>
@@ -693,7 +761,7 @@ export function ProfileModal({ isOpen, onClose, userId }: { isOpen: boolean; onC
                     )}
 
                     {/* Si el administrador está editando la ficha del entrenador */}
-                    {targetUser?.rol === 'entrenador' && currentUser?.rol === 'admin' && (
+                    {effectiveRole === 'entrenador' && currentUser?.rol === 'admin' && (
                       <div className="flex flex-col gap-2 p-3 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)]">
                         <div className="flex items-center justify-between">
                           <div>

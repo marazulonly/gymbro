@@ -115,6 +115,26 @@
         "respondida_at": { "type": "string", "maxLength": 40 }
       },
       "required": ["id_atleta", "dni_atleta", "id_entrenador", "nombre_entrenador", "fecha_solicitud", "estado"]
+    },
+    "InvitacionRegistro": {
+      "title": "InvitacionRegistro",
+      "description": "Expiring 24-hour registration link created by a trainer for a new athlete.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 128 },
+        "id_entrenador": { "type": "string", "maxLength": 128 },
+        "nombre_entrenador": { "type": "string", "maxLength": 100 },
+        "whatsapp_invitado": { "type": "string", "maxLength": 30 },
+        "creado_at": { "type": "string", "maxLength": 40 },
+        "creado_timestamp": { "type": "number" },
+        "expira_at": { "type": "string", "maxLength": 40 },
+        "expira_timestamp": { "type": "number" },
+        "usado": { "type": "boolean" },
+        "usado_por_id": { "type": "string", "maxLength": 128 },
+        "usado_por_nombre": { "type": "string", "maxLength": 100 },
+        "usado_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["token", "id_entrenador", "nombre_entrenador", "creado_timestamp", "expira_timestamp", "usado"]
     }
   },
   "firestore": {
@@ -145,6 +165,10 @@
     "solicitudesEntrenador/{solicitudId}": {
       "schema": { "$ref": "SolicitudEntrenador" },
       "description": "Training requests sent by trainers to athletes. Writable by trainers and athletes."
+    },
+    "invitacionesRegistro/{invitacionId}": {
+      "schema": { "$ref": "InvitacionRegistro" },
+      "description": "24-hour athlete self-registration links created by trainers."
     }
   }
 }

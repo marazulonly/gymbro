@@ -127,39 +127,41 @@ body[data-ui-style="neon_lime"].dark {
   --neu-circle: 0 4px 14px 0 rgba(0, 0, 0, 0.8);
 }
 
-/* Card & Surface overrides for Neon Lime */
-html[data-ui-style="neon_lime"] .shadow-neu-flat,
-body[data-ui-style="neon_lime"] .shadow-neu-flat {
-  background-color: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-  box-shadow: var(--neu-flat);
-}
+/* Card & Surface overrides placed in components layer so utility bg-* classes on buttons take precedence */
+@layer components {
+  html[data-ui-style="neon_lime"] .shadow-neu-flat,
+  body[data-ui-style="neon_lime"] .shadow-neu-flat {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border-subtle);
+    box-shadow: var(--neu-flat);
+  }
 
-html[data-ui-style="neon_lime"] .shadow-neu-pressed,
-body[data-ui-style="neon_lime"] .shadow-neu-pressed {
-  background-color: var(--color-surface-inset);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: var(--neu-pressed);
-}
+  html[data-ui-style="neon_lime"] .shadow-neu-pressed,
+  body[data-ui-style="neon_lime"] .shadow-neu-pressed {
+    background-color: var(--color-surface-inset);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: var(--neu-pressed);
+  }
 
-html[data-ui-style="neon_lime"] .shadow-neu-circle,
-body[data-ui-style="neon_lime"] .shadow-neu-circle {
-  background-color: #161616;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: var(--neu-circle);
-}
+  html[data-ui-style="neon_lime"] .shadow-neu-circle,
+  body[data-ui-style="neon_lime"] .shadow-neu-circle {
+    background-color: #161616;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: var(--neu-circle);
+  }
 
-/* Card & Surface overrides for Modern Gold */
-html[data-ui-style="modern_gold"] .shadow-neu-flat,
-body[data-ui-style="modern_gold"] .shadow-neu-flat {
-  background-color: var(--color-surface-card);
-  border: 1px solid var(--color-border-subtle);
-}
+  /* Card & Surface overrides for Modern Gold */
+  html[data-ui-style="modern_gold"] .shadow-neu-flat,
+  body[data-ui-style="modern_gold"] .shadow-neu-flat {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border-subtle);
+  }
 
-html[data-ui-style="modern_gold"] .shadow-neu-pressed,
-body[data-ui-style="modern_gold"] .shadow-neu-pressed {
-  background-color: var(--color-surface-inset);
-  border: 1px solid var(--color-border-subtle);
+  html[data-ui-style="modern_gold"] .shadow-neu-pressed,
+  body[data-ui-style="modern_gold"] .shadow-neu-pressed {
+    background-color: var(--color-surface-inset);
+    border: 1px solid var(--color-border-subtle);
+  }
 }
 
 /* Native select/option legibility across dark/neon themes */

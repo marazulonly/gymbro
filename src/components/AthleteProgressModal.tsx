@@ -645,13 +645,14 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
             {/* Save Button */}
             <NeuButton
               type="submit"
+              variant={savedSuccess ? "secondary" : "primary"}
               className={`h-12 font-bold text-base flex items-center justify-center gap-2 transition-all ${
-                savedSuccess ? "text-[var(--color-accent-green)] bg-[var(--color-accent-green)]/15" : "text-[var(--color-accent-blue)]"
+                savedSuccess ? "bg-emerald-600 text-white border-emerald-600 hover:text-white shadow-md" : ""
               }`}
             >
               {savedSuccess ? (
                 <>
-                  <CheckCircle2 className="w-5 h-5 text-[var(--color-accent-green)]" />
+                  <CheckCircle2 className="w-5 h-5 text-white" />
                   {existingFicha ? "¡Ficha Actualizada con Éxito!" : "¡Ficha Inicial Creada con Éxito!"}
                 </>
               ) : (

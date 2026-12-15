@@ -27,11 +27,12 @@ import {
   UIStyle,
   PlanSuscripcion,
   PagoSuscripcion,
-  SuscripcionAtleta
+  SuscripcionAtleta,
+  InvitacionRegistro
 } from './types';
 import { DEFAULT_PLANES_SUSCRIPCION } from './utils/subscriptionUtils';
 
-export type { SerieLograda, EjercicioRealizadoLog, ProgresoParcialEjercicio, SesionUsoWeb, SolicitudEntrenador, UIStyle, PlanSuscripcion, PagoSuscripcion, SuscripcionAtleta };
+export type { SerieLograda, EjercicioRealizadoLog, ProgresoParcialEjercicio, SesionUsoWeb, SolicitudEntrenador, UIStyle, PlanSuscripcion, PagoSuscripcion, SuscripcionAtleta, InvitacionRegistro };
 
 interface AppState {
   isCloudReady: boolean;
@@ -104,6 +105,10 @@ interface AppState {
   updateUsuarioSuscripcion: (athleteId: string, suscripcion: SuscripcionAtleta) => Promise<void>;
   registrarPagoSuscripcion: (athleteId: string, pago: PagoSuscripcion) => Promise<void>;
   eliminarPagoSuscripcion: (athleteId: string, pagoId: string) => Promise<void>;
+  invitacionesRegistro: InvitacionRegistro[];
+  crearInvitacionRegistro: (trainer: Usuario, whatsappInvitado?: string) => Promise<InvitacionRegistro>;
+  revocarInvitacionRegistro: (invitacionId: string) => Promise<void>;
+  marcarInvitacionUsada: (invitacionId: string, athleteId: string, athleteNombre: string) => Promise<void>;
 }
 
 function cleanObject<T>(obj: T): T {
@@ -309,6 +314,7 @@ const PROGRESOS_PARCIALES_KEY = 'gymbro_progresos_parciales_v1';
 export const SESIONES_USO_STORAGE_KEY = 'gymbro_sesiones_uso_v1';
 export const SOLICITUDES_ENTRENADOR_KEY = 'gymbro_solicitudes_entrenador_v1';
 export const PLANES_SUSCRIPCION_STORAGE_KEY = 'gymbro_planes_suscripcion_v1';
+export const INVITACIONES_REGISTRO_KEY = 'gymbro_invitaciones_registro_v1';
 
 export const getUserAccentKey = (userId: string) => `gymbro_user_accent_${userId}`;
 export const getUserThemeKey = (userId: string) => `gymbro_user_theme_${userId}`;
@@ -332,6 +338,26 @@ export function getUserUIStyle(user?: Usuario | null): UIStyle {
   return getStoredItem<UIStyle>(getUserUIStyleKey(user.id), 'neumorfico');
 }
 
+function getContrastForHex(hexColor: string): '#090D16' | '#FFFFFF' {
+  const clean = (hexColor || '').trim().replace('#', '');
+  const fullHex =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(fullHex)) return '#FFFFFF';
+
+  const r = parseInt(fullHex.slice(0, 2), 16) / 255;
+  const g = parseInt(fullHex.slice(2, 4), 16) / 255;
+  const b = parseInt(fullHex.slice(4, 6), 16) / 255;
+
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance > 0.36 ? '#090D16' : '#FFFFFF';
+}
+
 export function applyThemeToDocument(theme: 'light' | 'dark', accent: string, uiStyle: UIStyle = 'neumorfico') {
   if (typeof window === 'undefined') return;
   const root = document.documentElement;
@@ -349,17 +375,19 @@ export function applyThemeToDocument(theme: 'light' | 'dark', accent: string, ui
   document.body.setAttribute('data-ui-style', uiStyle);
 
   const effectiveAccent = uiStyle === 'neon_lime' ? (accent && accent !== '#4D7CFE' ? accent : '#CCFF00') : accent;
+  const contrastInk = getContrastForHex(effectiveAccent);
+  const effectiveGreen = uiStyle === 'neon_lime' ? effectiveAccent : isDark ? '#34D399' : '#047857';
+
   root.style.setProperty('--color-accent-blue', effectiveAccent);
+  root.style.setProperty('--color-accent-contrast', contrastInk);
+  root.style.setProperty('--color-accent-green', effectiveGreen);
   root.style.setProperty('--user-accent-color', effectiveAccent);
-  if (uiStyle === 'neon_lime') {
-    root.style.setProperty('--color-accent-green', effectiveAccent);
-  }
+
   if (document.body) {
     document.body.style.setProperty('--color-accent-blue', effectiveAccent);
+    document.body.style.setProperty('--color-accent-contrast', contrastInk);
+    document.body.style.setProperty('--color-accent-green', effectiveGreen);
     document.body.style.setProperty('--user-accent-color', effectiveAccent);
-    if (uiStyle === 'neon_lime') {
-      document.body.style.setProperty('--color-accent-green', effectiveAccent);
-    }
   }
 }
 
@@ -602,6 +630,7 @@ export const useStore = create<AppState>((set, get) => ({
   sesionesUso: getStoredItem<SesionUsoWeb[]>(SESIONES_USO_STORAGE_KEY, []),
   solicitudesEntrenador: getStoredItem<SolicitudEntrenador[]>(SOLICITUDES_ENTRENADOR_KEY, []),
   planesSuscripcion: getStoredItem<PlanSuscripcion[]>(PLANES_SUSCRIPCION_STORAGE_KEY, DEFAULT_PLANES_SUSCRIPCION),
+  invitacionesRegistro: getStoredItem<InvitacionRegistro[]>(INVITACIONES_REGISTRO_KEY, []),
 
   login: async (dni, contrasena) => {
     const trimmedDni = dni.trim();
@@ -1546,6 +1575,85 @@ export const useStore = create<AppState>((set, get) => ({
     };
     await get().updateUsuario(updatedUser);
   },
+
+  crearInvitacionRegistro: async (trainer, whatsappInvitado) => {
+    const bytes = new Uint8Array(12);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    const randomPart = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const token = `inv_${Date.now().toString(36)}_${randomPart}`;
+    const now = Date.now();
+    const expira = now + 24 * 60 * 60 * 1000;
+    const cleanWhatsapp = whatsappInvitado ? whatsappInvitado.trim() : undefined;
+
+    const nueva: InvitacionRegistro = {
+      id: token,
+      token,
+      id_entrenador: trainer.id,
+      nombre_entrenador: trainer.nombre || 'Tu Entrenador',
+      ...(cleanWhatsapp ? { whatsapp_invitado: cleanWhatsapp } : {}),
+      creado_at: new Date(now).toISOString(),
+      creado_timestamp: now,
+      expira_at: new Date(expira).toISOString(),
+      expira_timestamp: expira,
+      usado: false,
+      revocado: false,
+    };
+
+    const updated = [nueva, ...get().invitacionesRegistro.filter((i) => i.id !== nueva.id)];
+    set({ invitacionesRegistro: updated });
+    setStoredItem(INVITACIONES_REGISTRO_KEY, updated);
+
+    try {
+      await setDoc(doc(db, 'invitacionesRegistro', nueva.id), cleanObject(nueva));
+    } catch (err) {
+      console.error('Error creating invite link in Firestore:', err);
+      throw err;
+    }
+
+    return nueva;
+  },
+
+  revocarInvitacionRegistro: async (invitacionId) => {
+    const updated = get().invitacionesRegistro.filter((i) => i.id !== invitacionId);
+    set({ invitacionesRegistro: updated });
+    setStoredItem(INVITACIONES_REGISTRO_KEY, updated);
+    try {
+      await deleteDoc(doc(db, 'invitacionesRegistro', invitacionId));
+    } catch (err) {
+      console.error('Error revoking invite link from Firestore:', err);
+      throw err;
+    }
+  },
+
+  marcarInvitacionUsada: async (invitacionId, athleteId, athleteNombre) => {
+    const usadoAt = new Date().toISOString();
+    const updated = get().invitacionesRegistro.map((i) =>
+      i.id === invitacionId
+        ? { ...i, usado: true, usado_por_id: athleteId, usado_por_nombre: athleteNombre, usado_at: usadoAt }
+        : i
+    );
+    set({ invitacionesRegistro: updated });
+    setStoredItem(INVITACIONES_REGISTRO_KEY, updated);
+    try {
+      await setDoc(
+        doc(db, 'invitacionesRegistro', invitacionId),
+        {
+          usado: true,
+          usado_por_id: athleteId,
+          usado_por_nombre: athleteNombre,
+          usado_at: usadoAt,
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error('Error marking invite link as used in Firestore:', err);
+      throw err;
+    }
+  },
 }));
 
 
@@ -1882,6 +1990,21 @@ export function initFirestoreSync() {
     }
   }, (error) => {
     logFirestoreListenerError('planesSuscripcion', error);
+  });
+
+  // 11. InvitacionesRegistro listener - real-time 24h athlete registration invite links
+  onSnapshot(collection(db, 'invitacionesRegistro'), async (snapshot) => {
+    const invites: InvitacionRegistro[] = [];
+    if (!snapshot.empty) {
+      snapshot.forEach((docSnap) => {
+        invites.push({ id: docSnap.id, ...docSnap.data() } as InvitacionRegistro);
+      });
+      invites.sort((a, b) => (b.creado_timestamp || 0) - (a.creado_timestamp || 0));
+    }
+    setStoredItem(INVITACIONES_REGISTRO_KEY, invites);
+    useStore.setState({ invitacionesRegistro: invites });
+  }, (error) => {
+    logFirestoreListenerError('invitacionesRegistro', error);
   });
 
   // Automatically begin web usage session if a user is already authenticated

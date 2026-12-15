@@ -20,12 +20,13 @@ import {
   Search,
   Dumbbell,
   ClipboardCheck,
-  CreditCard
+  CreditCard,
+  UserCog
 } from "lucide-react";
 import { ProfileModal } from "@/components/ProfileModal";
 import { AthleteProgressModal } from "@/components/AthleteProgressModal";
 import { Usuario } from "@/types";
-import { showToast } from "@/components/ui/FeedbackOverlay";
+import { showToast, requestConfirm } from "@/components/ui/FeedbackOverlay";
 
 export function AdminView({ tab }: { tab: number }) {
   if (tab === 0) return <AdminDashboard />;
@@ -186,6 +187,56 @@ function AccountManagement() {
       showToast('Ocurrió un error al reasignar al atleta', 'error');
     } finally {
       setIsReassigning(false);
+    }
+  };
+
+  const handleToggleUserRole = async (user: Usuario) => {
+    if (user.rol === 'admin') return;
+    const nextRole: 'cliente' | 'entrenador' = user.rol === 'cliente' ? 'entrenador' : 'cliente';
+    const assignedAthletes = nextRole === 'cliente' ? clients.filter(c => c.id_entrenador === user.id) : [];
+
+    const confirmed = await requestConfirm({
+      title: nextRole === 'entrenador' ? 'Cambiar rol a Entrenador' : 'Cambiar rol a Atleta',
+      message:
+        nextRole === 'entrenador'
+          ? user.id_entrenador
+            ? `¿Deseas convertir a ${user.nombre} en Entrenador? Se desvinculará de su entrenador actual y podrá gestionar atletas.`
+            : `¿Deseas convertir a ${user.nombre} en Entrenador? Podrá gestionar atletas y rutinas.`
+          : assignedAthletes.length > 0
+            ? `${user.nombre} tiene ${assignedAthletes.length} ${assignedAthletes.length === 1 ? 'atleta' : 'atletas'} a su cargo. Si lo pasas a Atleta, quedarán sin entrenador asignado para que puedas reasignarlos después. ¿Deseas continuar?`
+            : `¿Deseas convertir a ${user.nombre} en Atleta (Cliente)?`,
+      confirmText: nextRole === 'entrenador' ? 'Pasar a Entrenador' : 'Pasar a Atleta',
+      cancelText: 'Cancelar',
+    });
+
+    if (!confirmed) return;
+
+    try {
+      if (nextRole === 'cliente' && assignedAthletes.length > 0) {
+        await Promise.all(
+          assignedAthletes.map((ath) =>
+            updateUsuario({
+              ...ath,
+              id_entrenador: undefined,
+            })
+          )
+        );
+      }
+
+      await updateUsuario({
+        ...user,
+        rol: nextRole,
+        id_entrenador: nextRole === 'entrenador' ? undefined : user.id_entrenador,
+        permiso_cambiar_logo: nextRole === 'entrenador' ? user.permiso_cambiar_logo : false,
+      });
+
+      showToast(
+        `${user.nombre} ahora tiene el rol de ${nextRole === 'entrenador' ? 'Entrenador' : 'Atleta'}`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Error changing user role:', err);
+      showToast('No se pudo cambiar el rol del usuario. Intenta nuevamente.', 'error');
     }
   };
 
@@ -355,7 +406,7 @@ function AccountManagement() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-[var(--color-text-muted)]/10 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--color-text-muted)]/10 text-xs">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[var(--color-text-muted)]">Entrenador:</span>
                       {assignedTrainer ? (
@@ -368,14 +419,27 @@ function AccountManagement() {
                         </span>
                       )}
                     </div>
-                    
-                    <button
-                      onClick={() => handleStartReassign(u)}
-                      className="flex items-center gap-1 text-[11px] font-bold text-[var(--color-accent-blue)] hover:underline px-2 py-1 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <ArrowRightLeft className="w-3.5 h-3.5" />
-                      <span>{assignedTrainer ? 'Cambiar Entrenador' : 'Asignar Entrenador'}</span>
-                    </button>
+
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => handleStartReassign(u)}
+                        className="flex items-center gap-1 text-[11px] font-bold text-[var(--color-accent-blue)] hover:underline px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                        <span>{assignedTrainer ? 'Cambiar Entrenador' : 'Asignar Entrenador'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleUserRole(u)}
+                        className="flex items-center gap-1 text-[11px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-accent-blue)] px-2 py-1 rounded-lg bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer"
+                        title="Convertir este atleta en entrenador"
+                      >
+                        <UserCog className="w-3.5 h-3.5" />
+                        <span>Pasar a Entrenador</span>
+                      </button>
+                    </div>
                   </div>
                 </NeuCard>
               );
@@ -464,14 +528,27 @@ function AccountManagement() {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--color-text-muted)]/10">
-                    <button
-                      onClick={() => setExpandedTrainerId(isExpanded ? null : trainer.id)}
-                      className="w-full flex items-center justify-between text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] transition-colors py-1 cursor-pointer"
-                    >
-                      <span>Atletas a cargo ({assignedAthletes.length})</span>
-                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </button>
+                  <div className="pt-2 border-t border-[var(--color-text-muted)]/10 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedTrainerId(isExpanded ? null : trainer.id)}
+                        className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] transition-colors py-1 cursor-pointer"
+                      >
+                        <span>Atletas a cargo ({assignedAthletes.length})</span>
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleUserRole(trainer)}
+                        className="flex items-center gap-1 text-[11px] font-bold text-[var(--color-text-muted)] hover:text-[var(--color-accent-blue)] px-2.5 py-1 rounded-lg bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer shrink-0"
+                        title="Convertir este entrenador en atleta"
+                      >
+                        <UserCog className="w-3.5 h-3.5" />
+                        <span>Pasar a Atleta</span>
+                      </button>
+                    </div>
 
                     {isExpanded && (
                       <div className="mt-2 flex flex-col gap-1.5 pl-2">
@@ -568,14 +645,15 @@ function AccountManagement() {
             <div className="flex gap-2.5 mt-2">
               <NeuButton 
                 onClick={() => setReassigningAthlete(null)}
-                className="flex-1 h-11 text-xs text-[var(--color-text-muted)]"
+                className="flex-1 h-11 text-xs font-semibold text-[var(--color-text-main)]"
               >
                 Cancelar
               </NeuButton>
               <NeuButton 
                 onClick={handleConfirmReassign}
                 disabled={!targetTrainerId || isReassigning}
-                className="flex-1 h-11 text-xs font-bold text-[var(--color-accent-blue)]"
+                variant="primary"
+                className="flex-1 h-11 text-xs disabled:opacity-45"
               >
                 {isReassigning ? 'Reasignando...' : 'Confirmar'}
               </NeuButton>
@@ -674,14 +752,15 @@ function AccountManagement() {
                 <NeuButton 
                   type="button" 
                   onClick={() => setIsCreatingUser(false)}
-                  className="flex-1 h-11 text-xs text-[var(--color-text-muted)]"
+                  className="flex-1 h-11 text-xs font-semibold text-[var(--color-text-main)]"
                 >
                   Cancelar
                 </NeuButton>
                 <NeuButton 
                   type="submit" 
                   disabled={isSubmitting}
-                  className="flex-1 h-11 text-xs font-bold text-[var(--color-accent-blue)]"
+                  variant="primary"
+                  className="flex-1 h-11 text-xs disabled:opacity-45"
                 >
                   {isSubmitting ? 'Guardando...' : 'Crear en la Nube'}
                 </NeuButton>
