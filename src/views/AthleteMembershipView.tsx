@@ -131,10 +131,10 @@ export function AthleteMembershipView() {
   return (
     <div className="space-y-4 pb-24 px-1 max-w-lg mx-auto">
       {/* Header Principal de Membresía */}
-      <div className="p-4 rounded-3xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/15">
+      <div className="p-4 rounded-3xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)]">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
               <CreditCard className="w-5 h-5 stroke-[2.2]" />
             </div>
             <div>
@@ -155,23 +155,22 @@ export function AthleteMembershipView() {
 
         {/* Tarjeta de Cuenta Regresiva */}
         {fechaFin ? (
-          <div className="p-4 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-pressed border border-[var(--color-text-muted)]/10 space-y-3">
+          <div className="p-4 rounded-2xl bg-[var(--color-surface-inset)] shadow-neu-pressed border border-[var(--color-border-subtle)] space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[var(--color-text-main)] flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-[var(--color-accent-blue)]" />
                 {countdown.isExpired ? "Suscripción Finalizada" : "Tiempo Restante"}
               </span>
               <span className="text-[11px] text-[var(--color-text-muted)] font-medium">
-                Vence: <strong>{formatDateDisplay(fechaFin)}</strong>
+                Vence: <strong className="tabular-nums">{formatDateDisplay(fechaFin)}</strong>
               </span>
             </div>
 
-            {/* Contador en cajas neumórficas */}
+            {/* Contador */}
             {!countdown.isExpired ? (
               <div className="grid grid-cols-4 gap-2 text-center pt-1">
-                {/* Días */}
-                <div className="p-2.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/10">
-                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none">
+                <div className="p-2.5 rounded-xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)]">
+                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none tabular-nums">
                     {countdown.days}
                   </span>
                   <span className="text-[9px] uppercase font-bold text-[var(--color-text-muted)] tracking-wider mt-1 block">
@@ -179,9 +178,8 @@ export function AthleteMembershipView() {
                   </span>
                 </div>
 
-                {/* Horas */}
-                <div className="p-2.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/10">
-                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none">
+                <div className="p-2.5 rounded-xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)]">
+                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none tabular-nums">
                     {String(countdown.hours).padStart(2, "0")}
                   </span>
                   <span className="text-[9px] uppercase font-bold text-[var(--color-text-muted)] tracking-wider mt-1 block">
@@ -189,9 +187,8 @@ export function AthleteMembershipView() {
                   </span>
                 </div>
 
-                {/* Minutos */}
-                <div className="p-2.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/10">
-                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none">
+                <div className="p-2.5 rounded-xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)]">
+                  <span className="text-lg sm:text-xl font-black text-[var(--color-text-main)] block leading-none tabular-nums">
                     {String(countdown.minutes).padStart(2, "0")}
                   </span>
                   <span className="text-[9px] uppercase font-bold text-[var(--color-text-muted)] tracking-wider mt-1 block">
@@ -199,8 +196,7 @@ export function AthleteMembershipView() {
                   </span>
                 </div>
 
-                {/* Segundos */}
-                <div className="p-2.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/10">
+                <div className="p-2.5 rounded-xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)]">
                   <span className="text-lg sm:text-xl font-black text-[var(--color-accent-blue)] block leading-none tabular-nums">
                     {String(countdown.seconds).padStart(2, "0")}
                   </span>
@@ -238,9 +234,9 @@ export function AthleteMembershipView() {
 
       {/* Información del Entrenador */}
       {trainer && (
-        <div className="p-3.5 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/15 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
               <User className="w-4 h-4" />
             </div>
             <div>
@@ -283,8 +279,8 @@ export function AthleteMembershipView() {
         </div>
 
         {pagos.length === 0 ? (
-          <div className="p-6 rounded-3xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/15 text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl shadow-neu-pressed mx-auto flex items-center justify-center text-[var(--color-text-muted)]">
+          <div className="p-6 rounded-3xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed mx-auto flex items-center justify-center text-[var(--color-text-muted)]">
               <DollarSign className="w-6 h-6 stroke-[1.8]" />
             </div>
             <p className="text-xs font-bold text-[var(--color-text-main)]">
@@ -303,12 +299,12 @@ export function AthleteMembershipView() {
               return (
                 <div
                   key={pago.id}
-                  className="p-3.5 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/15 flex flex-col gap-2.5 hover:shadow-neu-pressed transition-all"
+                  className="p-3.5 rounded-2xl bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] flex flex-col gap-2.5 hover:shadow-neu-pressed transition-all"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-black text-[var(--color-text-main)]">
+                        <span className="text-sm font-black text-[var(--color-text-main)] tabular-nums">
                           {formatPEN(pago.monto_pen)}
                         </span>
                         <span
@@ -330,7 +326,7 @@ export function AthleteMembershipView() {
                       </div>
 
                       <span className="text-[11px] text-[var(--color-text-muted)] mt-0.5 block">
-                        Fecha: <strong>{formatDateDisplay(pago.fecha_pago)}</strong>
+                        Fecha: <strong className="tabular-nums">{formatDateDisplay(pago.fecha_pago)}</strong>
                         {pago.nombre_plan ? ` • ${pago.nombre_plan}` : ""}
                       </span>
                     </div>
@@ -340,7 +336,7 @@ export function AthleteMembershipView() {
                       <button
                         type="button"
                         onClick={() => setPreviewReceiptUrl(pago.comprobante_url || null)}
-                        className="px-2.5 py-1 rounded-xl shadow-neu-flat hover:shadow-neu-pressed text-emerald-600 dark:text-emerald-400 font-bold text-[11px] flex items-center gap-1.5 border border-emerald-500/30 transition-all active:scale-95 shrink-0"
+                        className="px-2.5 py-1.5 rounded-xl bg-[var(--color-surface-inset)] shadow-neu-flat hover:shadow-neu-pressed text-emerald-600 dark:text-emerald-400 font-bold text-[11px] flex items-center gap-1.5 border border-emerald-500/30 transition-all active:scale-95 shrink-0 cursor-pointer"
                         title="Ver Comprobante Adjunto"
                       >
                         <FileCheck className="w-3.5 h-3.5 text-emerald-500" />
@@ -351,7 +347,7 @@ export function AthleteMembershipView() {
 
                   {/* Referencia y Notas */}
                   {(pago.referencia || pago.notas) && (
-                    <div className="pt-2 border-t border-[var(--color-text-muted)]/10 text-[11px] space-y-0.5 text-[var(--color-text-muted)]">
+                    <div className="pt-2 border-t border-[var(--color-border-subtle)] text-[11px] space-y-0.5 text-[var(--color-text-muted)]">
                       {pago.referencia && (
                         <div>
                           N° Ref: <span className="font-mono font-bold text-[var(--color-text-main)]">{pago.referencia}</span>
@@ -385,10 +381,10 @@ export function AthleteMembershipView() {
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="relative max-w-lg w-full bg-[var(--color-bg-base)] rounded-3xl p-3 sm:p-4 shadow-2xl border border-white/20 overflow-hidden"
+              className="relative max-w-lg w-full bg-[var(--color-surface-card)] rounded-3xl p-3 sm:p-4 shadow-2xl border border-[var(--color-border-subtle)] overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--color-text-muted)]/20">
+              <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--color-border-subtle)]">
                 <span className="text-xs font-bold text-[var(--color-text-main)] flex items-center gap-1.5">
                   <FileCheck className="w-4 h-4 text-emerald-500" />
                   Comprobante de Pago
@@ -396,7 +392,7 @@ export function AthleteMembershipView() {
                 <button
                   type="button"
                   onClick={() => setPreviewReceiptUrl(null)}
-                  className="p-1.5 rounded-full shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                  className="p-1.5 rounded-full shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

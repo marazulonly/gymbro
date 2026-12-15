@@ -49,6 +49,7 @@ import {
   DEFAULT_PLANES_SUSCRIPCION,
 } from "@/utils/subscriptionUtils";
 import { AdminCopyPlansModal } from "@/components/AdminCopyPlansModal";
+import { showToast, requestConfirm } from "@/components/ui/FeedbackOverlay";
 import { motion, AnimatePresence } from "motion/react";
 
 interface PaymentWithAthlete extends PagoSuscripcion {
@@ -264,6 +265,7 @@ export function TrainerMembershipsModule() {
       const cloned = createPlanCopyForTrainer(plan, targetTrainerId);
       await addPlanSuscripcion(cloned);
     }
+    showToast(`${plansToCopy.length} plan(es) copiados correctamente`, "success");
   };
 
   // Import base default plans for the current trainer if they have none
@@ -274,6 +276,7 @@ export function TrainerMembershipsModule() {
       const cloned = createPlanCopyForTrainer(basePlan, targetTrainerId);
       await addPlanSuscripcion(cloned);
     }
+    showToast("Planes base importados al catálogo", "success");
   };
 
   // Pre-select first athlete when opening new payment modal
@@ -365,8 +368,10 @@ export function TrainerMembershipsModule() {
       const optimizedBase64 = await optimizeImageTo72Dpi(file);
       setModalComprobanteUrl(optimizedBase64);
       setModalComprobanteNombre(file.name);
+      showToast("Comprobante cargado", "info");
     } catch (err) {
       console.error("Error optimizing receipt image:", err);
+      showToast("No se pudo procesar la imagen del comprobante", "error");
     } finally {
       setIsProcessingComprobante(false);
     }
@@ -411,8 +416,10 @@ export function TrainerMembershipsModule() {
       }
 
       setIsNewPaymentOpen(false);
+      showToast("Pago registrado correctamente", "success");
     } catch (err) {
       console.error("Error registering payment:", err);
+      showToast("Error al registrar el pago", "error");
     } finally {
       setIsSubmittingPayment(false);
     }
@@ -459,6 +466,7 @@ export function TrainerMembershipsModule() {
           id_entrenador: ownerId,
         };
         await updatePlanSuscripcion(updated);
+        showToast("Plan actualizado correctamente", "success");
       } else {
         const ownerId = isAdmin && adminSelectedTrainerId !== "todos" ? adminSelectedTrainerId : (currentUser?.id || "entrenador1");
         const newPlan: PlanSuscripcion = {
@@ -471,10 +479,12 @@ export function TrainerMembershipsModule() {
           id_entrenador: ownerId,
         };
         await addPlanSuscripcion(newPlan);
+        showToast("Plan creado correctamente", "success");
       }
       setIsPlanModalOpen(false);
     } catch (err) {
       console.error("Error saving plan:", err);
+      showToast("Error al guardar el plan", "error");
     } finally {
       setIsSavingPlan(false);
     }
@@ -482,8 +492,15 @@ export function TrainerMembershipsModule() {
 
   // Delete Plan
   const handleDeletePlan = async (planId: string) => {
-    if (confirm("¿Estás seguro de eliminar este plan de tu catálogo?")) {
+    const confirmed = await requestConfirm({
+      title: "Eliminar plan",
+      message: "¿Estás seguro de eliminar este plan de tu catálogo?",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+    });
+    if (confirmed) {
       await deletePlanSuscripcion(planId);
+      showToast("Plan eliminado del catálogo", "info");
     }
   };
 
@@ -536,7 +553,7 @@ export function TrainerMembershipsModule() {
             <button
               type="button"
               onClick={() => handleOpenNewPayment()}
-              className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
+              className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Nuevo Pago</span>
@@ -545,7 +562,7 @@ export function TrainerMembershipsModule() {
             <button
               type="button"
               onClick={handleOpenCreatePlan}
-              className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
+              className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Nuevo Plan</span>
@@ -566,33 +583,33 @@ export function TrainerMembershipsModule() {
               onClick={() => setFilterPeriod(filterPeriod === "dia" ? "todos" : "dia")}
               className={`py-2 px-2 sm:py-2.5 sm:px-3.5 rounded-2xl cursor-pointer transition-all border flex flex-col justify-between ${
                 filterPeriod === "dia"
-                  ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
+                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
                   : "bg-[var(--color-bg-base)] shadow-neu-flat hover:shadow-neu-pressed border border-[var(--color-text-muted)]/15"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block truncate ${
-                    filterPeriod === "dia" ? "text-white/85" : "text-[var(--color-text-muted)]"
+                    filterPeriod === "dia" ? "opacity-85" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   Día
                 </span>
                 <div
                   className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
-                    filterPeriod === "dia" ? "bg-white/20 text-white" : "shadow-neu-pressed text-emerald-500"
+                    filterPeriod === "dia" ? "bg-black/15 text-[var(--color-accent-contrast)]" : "shadow-neu-pressed text-emerald-500"
                   }`}
                 >
                   <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
               </div>
               <div className="mt-1 min-w-0">
-                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate">
+                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate tabular-nums">
                   {formatPEN(totals.dia.total)}
                 </div>
                 <div
-                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate ${
-                    filterPeriod === "dia" ? "text-white/80" : "text-[var(--color-text-muted)]"
+                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate tabular-nums ${
+                    filterPeriod === "dia" ? "opacity-80" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   {totals.dia.count} {totals.dia.count === 1 ? "pago" : "pagos"}
@@ -605,33 +622,33 @@ export function TrainerMembershipsModule() {
               onClick={() => setFilterPeriod(filterPeriod === "mes" ? "todos" : "mes")}
               className={`py-2 px-2 sm:py-2.5 sm:px-3.5 rounded-2xl cursor-pointer transition-all border flex flex-col justify-between ${
                 filterPeriod === "mes"
-                  ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
+                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
                   : "bg-[var(--color-bg-base)] shadow-neu-flat hover:shadow-neu-pressed border border-[var(--color-text-muted)]/15"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block truncate ${
-                    filterPeriod === "mes" ? "text-white/85" : "text-[var(--color-text-muted)]"
+                    filterPeriod === "mes" ? "opacity-85" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   Mes
                 </span>
                 <div
                   className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
-                    filterPeriod === "mes" ? "bg-white/20 text-white" : "shadow-neu-pressed text-[var(--color-accent-blue)]"
+                    filterPeriod === "mes" ? "bg-black/15 text-[var(--color-accent-contrast)]" : "shadow-neu-pressed text-[var(--color-accent-blue)]"
                   }`}
                 >
                   <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
               </div>
               <div className="mt-1 min-w-0">
-                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate">
+                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate tabular-nums">
                   {formatPEN(totals.mes.total)}
                 </div>
                 <div
-                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate ${
-                    filterPeriod === "mes" ? "text-white/80" : "text-[var(--color-text-muted)]"
+                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate tabular-nums ${
+                    filterPeriod === "mes" ? "opacity-80" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   {totals.mes.count} {totals.mes.count === 1 ? "pago" : "pagos"}
@@ -644,33 +661,33 @@ export function TrainerMembershipsModule() {
               onClick={() => setFilterPeriod(filterPeriod === "anio" ? "todos" : "anio")}
               className={`py-2 px-2 sm:py-2.5 sm:px-3.5 rounded-2xl cursor-pointer transition-all border flex flex-col justify-between ${
                 filterPeriod === "anio"
-                  ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
+                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)] shadow-md scale-[1.01]"
                   : "bg-[var(--color-bg-base)] shadow-neu-flat hover:shadow-neu-pressed border border-[var(--color-text-muted)]/15"
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span
                   className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block truncate ${
-                    filterPeriod === "anio" ? "text-white/85" : "text-[var(--color-text-muted)]"
+                    filterPeriod === "anio" ? "opacity-85" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   Año
                 </span>
                 <div
                   className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 ${
-                    filterPeriod === "anio" ? "bg-white/20 text-white" : "shadow-neu-pressed text-amber-500"
+                    filterPeriod === "anio" ? "bg-black/15 text-[var(--color-accent-contrast)]" : "shadow-neu-pressed text-amber-500"
                   }`}
                 >
                   <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
               </div>
               <div className="mt-1 min-w-0">
-                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate">
+                <div className="text-sm sm:text-base md:text-xl font-black tracking-tight leading-tight truncate tabular-nums">
                   {formatPEN(totals.anio.total)}
                 </div>
                 <div
-                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate ${
-                    filterPeriod === "anio" ? "text-white/80" : "text-[var(--color-text-muted)]"
+                  className={`text-[9px] sm:text-[10px] mt-0.5 truncate tabular-nums ${
+                    filterPeriod === "anio" ? "opacity-80" : "text-[var(--color-text-muted)]"
                   }`}
                 >
                   {totals.anio.count} {totals.anio.count === 1 ? "pago" : "pagos"}
@@ -709,7 +726,7 @@ export function TrainerMembershipsModule() {
                   onClick={() => setFilterPeriod("todos")}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     filterPeriod === "todos"
-                      ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
@@ -720,7 +737,7 @@ export function TrainerMembershipsModule() {
                   onClick={() => setFilterPeriod("dia")}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     filterPeriod === "dia"
-                      ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
@@ -731,7 +748,7 @@ export function TrainerMembershipsModule() {
                   onClick={() => setFilterPeriod("mes")}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     filterPeriod === "mes"
-                      ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
@@ -742,7 +759,7 @@ export function TrainerMembershipsModule() {
                   onClick={() => setFilterPeriod("anio")}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     filterPeriod === "anio"
-                      ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
@@ -756,7 +773,7 @@ export function TrainerMembershipsModule() {
                   onClick={() => setFilterStatus("todos")}
                   className={`px-2.5 py-1 rounded-lg transition-all ${
                     filterStatus === "todos"
-                      ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                   }`}
                 >
@@ -798,7 +815,7 @@ export function TrainerMembershipsModule() {
 
               <span className="text-[11px] text-[var(--color-text-muted)]">
                 Total filtrado:{" "}
-                <strong className="text-[var(--color-text-main)]">
+                <strong className="text-[var(--color-text-main)] tabular-nums">
                   {formatPEN(
                     filteredPayments.reduce(
                       (acc, p) => acc + (p.estado !== "anulado" ? p.monto_pen : 0),
@@ -822,14 +839,14 @@ export function TrainerMembershipsModule() {
                   <button
                     type="button"
                     onClick={() => handleOpenNewPayment()}
-                    className="mt-2 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-white font-bold text-xs shadow-sm hover:opacity-90"
+                    className="mt-2 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] font-bold text-xs shadow-sm hover:opacity-90"
                   >
                     Registrar Primer Pago
                   </button>
                 )}
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                 {filteredPayments.map((payment) => {
                   const ath = athletes.find((a) => a.id === payment.athleteId);
                   return (
@@ -994,7 +1011,7 @@ export function TrainerMembershipsModule() {
               <button
                 type="button"
                 onClick={handleOpenCreatePlan}
-                className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
+                className="px-4 py-2 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 shrink-0"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Crear Nuevo Plan</span>
@@ -1020,7 +1037,7 @@ export function TrainerMembershipsModule() {
                 <button
                   type="button"
                   onClick={handleOpenCreatePlan}
-                  className="px-4 py-2 rounded-xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
+                  className="px-4 py-2 rounded-xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Crear Plan</span>
@@ -1046,8 +1063,8 @@ export function TrainerMembershipsModule() {
               </div>
             </div>
           ) : (
-            /* Grid de Planes de Suscripción en TRES COLUMNAS */
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
+            /* Grid de Planes de Suscripción responsive */
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
               {trainerPlans.map((plan) => {
                 const isCustom = !!plan.id_entrenador && plan.id_entrenador === currentUser?.id;
                 const isActive = plan.activo !== false;
@@ -1215,7 +1232,7 @@ export function TrainerMembershipsModule() {
                             onClick={() => handleModalSelectSuggestedPlan(plan)}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
                               isSelected
-                                ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)] shadow-sm scale-105"
+                                ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)] shadow-sm scale-105"
                                 : "bg-[var(--color-bg-base)] shadow-neu-flat hover:shadow-neu-pressed text-[var(--color-text-main)] border-[var(--color-text-muted)]/15"
                             }`}
                           >
@@ -1442,7 +1459,7 @@ export function TrainerMembershipsModule() {
                   <button
                     type="submit"
                     disabled={isSubmittingPayment || athletes.length === 0}
-                    className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] text-white text-xs font-bold shadow-sm hover:opacity-90 disabled:opacity-50"
+                    className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] text-xs font-bold shadow-sm hover:opacity-90 disabled:opacity-50"
                   >
                     {isSubmittingPayment ? "Guardando..." : "Guardar Pago"}
                   </button>
@@ -1576,7 +1593,7 @@ export function TrainerMembershipsModule() {
                   <button
                     type="submit"
                     disabled={isSavingPlan}
-                    className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] text-white text-xs font-bold shadow-sm hover:opacity-90 disabled:opacity-50"
+                    className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] text-xs font-bold shadow-sm hover:opacity-90 disabled:opacity-50"
                   >
                     {isSavingPlan ? "Guardando..." : "Guardar Plan"}
                   </button>

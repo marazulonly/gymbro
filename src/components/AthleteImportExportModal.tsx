@@ -605,7 +605,7 @@ export function AthleteImportExportModal({
                     type="button"
                     onClick={handleDownloadXLSX}
                     disabled={exportData.length === 0}
-                    className="flex-1 py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all disabled:opacity-50"
+                    className="flex-1 py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all disabled:opacity-50"
                   >
                     <Download className="w-4 h-4" />
                     <span>Descargar archivo Excel (.xlsx)</span>
@@ -798,7 +798,7 @@ export function AthleteImportExportModal({
                           type="button"
                           onClick={handleExecuteImport}
                           disabled={importStatus === "importing" || parsedRows.filter((r) => r.isValid).length === 0}
-                          className="w-full py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all disabled:opacity-50"
+                          className="w-full py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all disabled:opacity-50"
                         >
                           {importStatus === "importing" ? (
                             <>

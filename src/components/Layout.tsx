@@ -38,7 +38,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
           { icon: <ClipboardList className="w-5 h-5" />, label: "Rutinas" },
           { icon: <Database className="w-5 h-5" />, label: "Ejercicios" },
           { icon: <Activity className="w-5 h-5" />, label: "Revisiones" },
-          { icon: <CreditCard className="w-5 h-5" />, label: "", title: "Membresía" },
+          { icon: <CreditCard className="w-5 h-5" />, label: "Pagos", title: "Membresía y Pagos" },
         ];
       case 'cliente':
       default: {
@@ -80,7 +80,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                   className={`w-5 h-5 transition-colors ${
                     activeTab === 3
                       ? uiStyle === 'soft_porcelain'
-                        ? "text-white"
+                        ? "text-[var(--color-accent-contrast)]"
                         : uiStyle === 'modern_gold'
                         ? "text-[var(--color-accent-amber)]"
                         : uiStyle === 'neon_lime'
@@ -102,8 +102,8 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                 )}
               </div>
             ),
-            label: "",
-            title: "Membresía",
+            label: "Pagos",
+            title: "Membresía y Pagos",
           },
         ];
       }
@@ -115,9 +115,12 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
   const isModernGold = uiStyle === 'modern_gold';
   const isSoftPorcelain = uiStyle === 'soft_porcelain';
   const isAthleteHomeScreen = currentRole === 'cliente' && activeTab === 0;
+  const containerWidthClass = currentRole === 'cliente'
+    ? 'max-w-full sm:max-w-md'
+    : 'max-w-full md:max-w-4xl lg:max-w-6xl';
 
   return (
-    <div className={`flex flex-col h-[100dvh] w-full max-w-full sm:max-w-md mx-auto overflow-hidden relative ${
+    <div className={`flex flex-col h-[100dvh] w-full ${containerWidthClass} mx-auto overflow-hidden relative ${
       isNeonLime
         ? "bg-black font-sans text-white"
         : isModernGold 
@@ -126,7 +129,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
     }`}>
       {/* Top Header */}
       {isNeonLime ? (
-        <header className="z-10 px-4 pt-3 pb-2.5 flex justify-between items-center bg-black/95 backdrop-blur-md border-b border-white/10">
+        <header className="z-10 px-4 md:px-6 pt-3 pb-2.5 flex justify-between items-center bg-black/95 backdrop-blur-md border-b border-white/10">
           <div className="flex items-center gap-2">
             {customLogoUrl ? (
               <img
@@ -145,7 +148,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
 
           <div className="flex items-center gap-2">
             {currentUser?.nombre && (
-              <span className="text-xs font-bold text-white truncate max-w-[140px] sm:max-w-[180px]">
+              <span className="text-xs font-bold text-white truncate max-w-[140px] sm:max-w-[220px]">
                 {currentUser.nombre}
               </span>
             )}
@@ -153,7 +156,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
               type="button"
               onClick={() => setIsProfileOpen(true)}
               title="Ajustes y Personalización"
-              className="w-9 h-9 rounded-full bg-[#181818] border border-white/15 text-[#CCFF00] flex items-center justify-center shadow-sm hover:bg-[#CCFF00] hover:text-black active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full bg-[#181818] border border-white/15 text-[#CCFF00] flex items-center justify-center shadow-sm hover:bg-[#CCFF00] hover:text-black active:scale-95 transition-all cursor-pointer"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -161,14 +164,14 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
               type="button"
               onClick={logout}
               title="Cerrar sesión"
-              className="w-9 h-9 rounded-full bg-[#181818] border border-white/15 text-zinc-400 flex items-center justify-center hover:text-rose-400 active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full bg-[#181818] border border-white/15 text-zinc-400 flex items-center justify-center hover:text-rose-400 active:scale-95 transition-all cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </header>
       ) : isSoftPorcelain ? (
-        <header className="z-10 px-4 pt-3 pb-2.5 flex justify-between items-center bg-[var(--color-bg-base)]/90 backdrop-blur-md">
+        <header className="z-10 px-4 md:px-6 pt-3 pb-2.5 flex justify-between items-center bg-[var(--color-bg-base)]/90 backdrop-blur-md">
           <div className="flex items-center gap-2">
             {customLogoUrl ? (
               <img
@@ -187,7 +190,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
 
           <div className="flex items-center gap-2">
             {currentUser?.nombre && (
-              <span className="text-xs font-bold text-[var(--color-text-main)] truncate max-w-[140px] sm:max-w-[180px]">
+              <span className="text-xs font-bold text-[var(--color-text-main)] truncate max-w-[140px] sm:max-w-[220px]">
                 {currentUser.nombre}
               </span>
             )}
@@ -195,7 +198,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
               type="button"
               onClick={() => setIsProfileOpen(true)}
               title="Ajustes y Personalización"
-              className="w-9 h-9 rounded-full bg-[var(--color-accent-blue)] text-white flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition-all"
+              className="w-9 h-9 rounded-full bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition-all cursor-pointer"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -203,14 +206,14 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
               type="button"
               onClick={logout}
               title="Cerrar sesión"
-              className="w-9 h-9 rounded-full shadow-neu-flat flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-accent-amber)] transition-colors"
+              className="w-9 h-9 rounded-full shadow-neu-flat flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-accent-amber)] transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </header>
       ) : (
-        <header className={`z-10 px-4 pt-3 pb-2 flex justify-between items-center transition-colors ${
+        <header className={`z-10 px-4 md:px-6 pt-3 pb-2 flex justify-between items-center transition-colors ${
           isModernGold 
             ? "bg-amber-400 dark:bg-amber-500 text-slate-950 border-b border-amber-300/40" 
             : "bg-[var(--color-bg-base)]/80 backdrop-blur-md"
@@ -234,7 +237,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
           <div className="flex items-center gap-2">
             {!isAthleteHomeScreen && (
               <div className="flex flex-col items-end">
-                <span className={`text-xs font-bold leading-tight ${isModernGold ? "text-slate-950" : "text-[var(--color-text-main)]"}`}>
+                <span className={`text-xs font-bold leading-tight truncate max-w-[140px] sm:max-w-[220px] ${isModernGold ? "text-slate-950" : "text-[var(--color-text-main)]"}`}>
                   {currentUser?.nombre}
                 </span>
               </div>
@@ -246,7 +249,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                   type="button"
                   onClick={() => setIsProfileOpen(true)}
                   title="Ajustes y Personalización"
-                  className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition-all"
+                  className="w-9 h-9 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-sm hover:scale-105 active:scale-95 transition-all cursor-pointer"
                 >
                   <Settings className="w-4 h-4" />
                 </button>
@@ -254,7 +257,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                   type="button"
                   onClick={logout}
                   title="Cerrar sesión"
-                  className="w-9 h-9 rounded-full bg-slate-950/10 text-slate-950 flex items-center justify-center hover:bg-slate-950/20 active:scale-95 transition-all"
+                  className="w-9 h-9 rounded-full bg-slate-950/10 text-slate-950 flex items-center justify-center hover:bg-slate-950/20 active:scale-95 transition-all cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -284,7 +287,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
       )}
 
       {/* Main Content Area - Generous pb-36 ensuring no cards collide with or hide under footer in any view */}
-      <main className="flex-1 overflow-y-auto overscroll-contain px-4 pb-36 pt-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      <main className="flex-1 overflow-y-auto overscroll-contain px-4 md:px-6 pb-36 pt-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <AnimatePresence mode="wait">
           <motion.div
             key={`${currentRole}-${activeTab}-${uiStyle}`}
@@ -302,19 +305,20 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
       {/* Bottom Navigation */}
       {isNeonLime ? (
         <nav className="absolute bottom-3 left-0 right-0 px-4 z-30 pointer-events-none">
-          <div className="pointer-events-auto max-w-[360px] mx-auto bg-[#121212]/95 backdrop-blur-xl rounded-full px-4 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.85)] border border-white/10 flex justify-between items-center">
+          <div className="pointer-events-auto max-w-[420px] mx-auto bg-[#121212]/95 backdrop-blur-xl rounded-full px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.85)] border border-white/10 flex justify-around items-center">
             {navItems.map((item, idx) => {
               const isActive = activeTab === idx;
               return (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => setActiveTab(idx)}
-                  className="relative flex flex-col items-center justify-center min-w-[44px] h-12 transition-all cursor-pointer"
+                  className="relative flex flex-col items-center justify-center min-w-[48px] min-h-[48px] py-0.5 transition-all cursor-pointer"
                   title={item.title || item.label}
                   aria-label={item.title || item.label || `Tab ${idx + 1}`}
                 >
                   <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-full transition-all duration-300 ${
+                    className={`flex items-center justify-center w-9 h-9 rounded-full transition-all duration-300 ${
                       isActive
                         ? "bg-[#CCFF00] text-black font-extrabold shadow-[0_0_16px_rgba(204,255,0,0.45)] scale-105"
                         : "text-zinc-400 hover:text-white"
@@ -323,7 +327,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                     {item.icon}
                   </div>
                   {item.label && (
-                    <span className={`text-[9px] tracking-tight mt-0.5 ${isActive ? "font-bold text-[#CCFF00]" : "text-zinc-500 font-medium"}`}>
+                    <span className={`text-[9px] leading-tight tracking-tight mt-0.5 ${isActive ? "font-bold text-[#CCFF00]" : "text-zinc-400 font-medium"}`}>
                       {item.label}
                     </span>
                   )}
@@ -334,26 +338,32 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
         </nav>
       ) : isSoftPorcelain ? (
         <nav className="absolute bottom-3 left-0 right-0 px-4 z-30 pointer-events-none">
-          <div className="pointer-events-auto max-w-[370px] mx-auto bg-[var(--color-bg-base)] rounded-[28px] px-4 py-2 shadow-neu-flat border border-white/60 dark:border-slate-800/60 flex justify-between items-center">
+          <div className="pointer-events-auto max-w-[420px] mx-auto bg-[var(--color-bg-base)] rounded-[28px] px-3 py-1.5 shadow-neu-flat border border-white/60 dark:border-slate-800/60 flex justify-around items-center">
             {navItems.map((item, idx) => {
               const isActive = activeTab === idx;
               return (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => setActiveTab(idx)}
-                  className="relative flex flex-col items-center justify-center w-11 h-11"
+                  className="relative flex flex-col items-center justify-center min-w-[48px] min-h-[48px] py-0.5 cursor-pointer"
                   title={item.title || item.label}
                   aria-label={item.title || item.label || `Tab ${idx + 1}`}
                 >
                   <div
                     className={`flex items-center justify-center w-9 h-9 rounded-full transition-all duration-300 ${
                       isActive
-                        ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                        ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                         : "text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
                     }`}
                   >
                     {item.icon}
                   </div>
+                  {item.label && (
+                    <span className={`text-[9px] leading-tight tracking-tight mt-0.5 ${isActive ? "font-bold text-[var(--color-accent-blue)]" : "text-[var(--color-text-muted)] font-medium"}`}>
+                      {item.label}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -361,14 +371,15 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
         </nav>
       ) : isModernGold ? (
         <nav className="absolute bottom-3 left-0 right-0 px-4 z-30 pointer-events-none">
-          <div className="pointer-events-auto max-w-[360px] mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg rounded-full px-4 py-2.5 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-slate-100 dark:border-slate-800 flex justify-between items-center">
+          <div className="pointer-events-auto max-w-[420px] mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg rounded-full px-3 py-2 shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-slate-100 dark:border-slate-800 flex justify-around items-center">
             {navItems.map((item, idx) => {
               const isActive = activeTab === idx;
               return (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => setActiveTab(idx)}
-                  className={`flex flex-col items-center justify-center min-w-[40px] h-11 transition-transform ${
+                  className={`flex flex-col items-center justify-center min-w-[48px] min-h-[44px] transition-transform cursor-pointer ${
                     isActive ? "scale-105 text-[var(--color-accent-amber)] font-bold" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   }`}
                   title={item.title || item.label}
@@ -378,7 +389,7 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
                     {item.icon}
                   </div>
                   {item.label && (
-                    <span className={`text-[10px] tracking-tight mt-0.5 ${isActive ? "font-bold text-[var(--color-accent-amber)]" : "font-normal"}`}>
+                    <span className={`text-[10px] leading-tight tracking-tight mt-0.5 ${isActive ? "font-bold text-[var(--color-accent-amber)]" : "font-medium"}`}>
                       {item.label}
                     </span>
                   )}
@@ -388,25 +399,36 @@ export function Layout({ children }: { children: (activeTab: number, setActiveTa
           </div>
         </nav>
       ) : (
-        <nav className="absolute bottom-0 w-full px-4 py-3 bg-[var(--color-bg-base)]/90 backdrop-blur-md z-20">
-          <div className="flex justify-between items-center px-2 py-2 rounded-2xl shadow-neu-flat">
-            {navItems.map((item, idx) => (
-              <button
-                key={idx}
-                onClick={() => setActiveTab(idx)}
-                className="relative flex flex-col items-center justify-center w-12 h-12"
-              >
-                <div
-                  className={`flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-300 ${
-                    activeTab === idx
-                      ? "shadow-neu-pressed text-[var(--color-accent-blue)]"
-                      : "text-[var(--color-text-muted)]"
-                  }`}
+        <nav className="absolute bottom-0 left-0 right-0 px-4 py-2.5 bg-[var(--color-bg-base)]/90 backdrop-blur-md z-20 pointer-events-none">
+          <div className="pointer-events-auto max-w-[420px] mx-auto flex justify-around items-center px-2 py-1.5 rounded-2xl shadow-neu-flat">
+            {navItems.map((item, idx) => {
+              const isActive = activeTab === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveTab(idx)}
+                  title={item.title || item.label}
+                  aria-label={item.title || item.label || `Tab ${idx + 1}`}
+                  className="relative flex flex-col items-center justify-center min-w-[48px] min-h-[48px] py-0.5 cursor-pointer"
                 >
-                  {item.icon}
-                </div>
-              </button>
-            ))}
+                  <div
+                    className={`flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-300 ${
+                      isActive
+                        ? "shadow-neu-pressed text-[var(--color-accent-blue)]"
+                        : "text-[var(--color-text-muted)]"
+                    }`}
+                  >
+                    {item.icon}
+                  </div>
+                  {item.label && (
+                    <span className={`text-[9px] leading-tight tracking-tight mt-0.5 ${isActive ? "font-bold text-[var(--color-accent-blue)]" : "text-[var(--color-text-muted)] font-medium"}`}>
+                      {item.label}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </nav>
       )}

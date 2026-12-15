@@ -3,28 +3,29 @@ import { useStore } from "@/store";
 import { NeuCard } from "@/components/ui/NeuCard";
 import { NeuButton } from "@/components/ui/NeuButton";
 import { NeuInput } from "@/components/ui/NeuInput";
-import { 
-  Users, 
-  Activity, 
-  Settings, 
-  Database, 
-  Server, 
-  UserPlus, 
-  ArrowRightLeft, 
-  Check, 
-  X, 
-  ChevronDown, 
-  ChevronUp, 
-  UserCheck,
+import {
+  Users,
+  Activity,
+  Database,
+  Server,
+  UserPlus,
+  ArrowRightLeft,
+  X,
+  ChevronDown,
+  ChevronUp,
   FileText,
   Image as ImageIcon,
   CheckSquare,
   Square,
-  Search
+  Search,
+  Dumbbell,
+  ClipboardCheck,
+  CreditCard
 } from "lucide-react";
 import { ProfileModal } from "@/components/ProfileModal";
 import { AthleteProgressModal } from "@/components/AthleteProgressModal";
 import { Usuario } from "@/types";
+import { showToast } from "@/components/ui/FeedbackOverlay";
 
 export function AdminView({ tab }: { tab: number }) {
   if (tab === 0) return <AdminDashboard />;
@@ -34,49 +35,65 @@ export function AdminView({ tab }: { tab: number }) {
 }
 
 function AdminDashboard() {
-  const { usuarios } = useStore();
+  const { usuarios, rutinas, ejercicios, ejerciciosRealizados } = useStore();
   const clientsCount = usuarios.filter(u => u.rol === 'cliente').length;
   const trainersCount = usuarios.filter(u => u.rol === 'entrenador').length;
 
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-2xl font-bold text-[var(--color-text-main)] mb-1">Panel General</h2>
-      
-      <div className="grid grid-cols-2 gap-4">
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <NeuCard className="flex flex-col items-center justify-center gap-2 py-4">
           <Users className="w-6 h-6 text-[var(--color-accent-blue)]" />
           <div className="text-center">
-            <div className="text-2xl font-bold text-[var(--color-text-main)]">{clientsCount}</div>
-            <div className="text-[10px] text-[var(--color-text-muted)] mt-1">Usuarios Activos</div>
+            <div className="text-2xl font-bold text-[var(--color-text-main)] tabular-nums">{clientsCount}</div>
+            <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Atletas Activos</div>
           </div>
         </NeuCard>
-        
+
         <NeuCard className="flex flex-col items-center justify-center gap-2 py-4">
           <Activity className="w-6 h-6 text-[var(--color-accent-green)]" />
           <div className="text-center">
-            <div className="text-2xl font-bold text-[var(--color-text-main)]">{trainersCount}</div>
-            <div className="text-[10px] text-[var(--color-text-muted)] mt-1">Entrenadores</div>
+            <div className="text-2xl font-bold text-[var(--color-text-main)] tabular-nums">{trainersCount}</div>
+            <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Entrenadores</div>
+          </div>
+        </NeuCard>
+
+        <NeuCard className="flex flex-col items-center justify-center gap-2 py-4">
+          <Dumbbell className="w-6 h-6 text-[var(--color-accent-blue)]" />
+          <div className="text-center">
+            <div className="text-2xl font-bold text-[var(--color-text-main)] tabular-nums">{ejercicios.length}</div>
+            <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Ejercicios</div>
+          </div>
+        </NeuCard>
+
+        <NeuCard className="flex flex-col items-center justify-center gap-2 py-4">
+          <ClipboardCheck className="w-6 h-6 text-[var(--color-accent-green)]" />
+          <div className="text-center">
+            <div className="text-2xl font-bold text-[var(--color-text-main)] tabular-nums">{rutinas.length}</div>
+            <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Rutinas Creadas</div>
           </div>
         </NeuCard>
       </div>
 
-      <NeuCard className="mt-2">
+      <NeuCard className="mt-1">
         <h3 className="font-bold text-[var(--color-text-main)] mb-3 flex items-center gap-2">
           <Server className="w-4 h-4 text-[var(--color-text-muted)]" />
-          Estado del Sistema
+          Resumen del Sistema
         </h3>
         <div className="flex flex-col gap-3">
           <div className="flex justify-between items-center">
-            <span className="text-sm text-[var(--color-text-muted)]">Base de Datos</span>
-            <span className="text-[var(--color-accent-green)] font-bold text-xs">Operativa</span>
+            <span className="text-sm text-[var(--color-text-muted)]">Sincronización en la Nube</span>
+            <span className="text-[var(--color-accent-green)] font-bold text-xs">Activa en tiempo real</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-sm text-[var(--color-text-muted)]">Última Copia de Seg.</span>
-            <span className="text-[var(--color-text-main)] font-bold text-xs">Hace 2 horas</span>
+            <span className="text-sm text-[var(--color-text-muted)]">Cuentas Totales</span>
+            <span className="text-[var(--color-text-main)] font-bold text-xs tabular-nums">{usuarios.length} usuarios</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-sm text-[var(--color-text-muted)]">Carga de Servidor</span>
-            <span className="text-[var(--color-text-main)] font-bold text-xs">24%</span>
+            <span className="text-sm text-[var(--color-text-muted)]">Registros de Entrenamiento</span>
+            <span className="text-[var(--color-text-main)] font-bold text-xs tabular-nums">{ejerciciosRealizados.length} series</span>
           </div>
         </div>
       </NeuCard>
@@ -113,9 +130,6 @@ function AccountManagement() {
   // Search state
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  
-  // Success toast notification
-  const [notification, setNotification] = useState<string | null>(null);
 
   const trainers = usuarios.filter(u => u.rol === 'entrenador');
   const clients = usuarios.filter(u => u.rol === 'cliente');
@@ -133,10 +147,7 @@ function AccountManagement() {
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
 
   const showNotification = (msg: string) => {
-    setNotification(msg);
-    setTimeout(() => {
-      setNotification(null);
-    }, 4000);
+    showToast(msg, "success");
   };
 
   const handleToggleLogoPermission = async (trainer: Usuario) => {
@@ -153,6 +164,7 @@ function AccountManagement() {
       );
     } catch (err) {
       console.error('Error toggling logo permission:', err);
+      showToast('No se pudo actualizar el permiso de logo', 'error');
     }
   };
 
@@ -171,6 +183,7 @@ function AccountManagement() {
       setReassigningAthlete(null);
     } catch (err) {
       console.error('Error reassigning athlete:', err);
+      showToast('Ocurrió un error al reasignar al atleta', 'error');
     } finally {
       setIsReassigning(false);
     }
@@ -190,7 +203,10 @@ function AccountManagement() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !dni.trim()) return;
+    if (!nombre.trim() || !dni.trim()) {
+      showToast('Completa el nombre y DNI obligatorios', 'warning');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -216,6 +232,7 @@ function AccountManagement() {
       setIsCreatingUser(false);
     } catch (err: any) {
       console.error('Error creating user:', err);
+      showToast('No se pudo registrar la cuenta. Intenta nuevamente.', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -279,13 +296,6 @@ function AccountManagement() {
         </div>
       )}
 
-      {notification && (
-        <div className="flex items-center gap-2 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-600 dark:text-emerald-400 text-xs font-medium animate-fadeIn">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{notification}</span>
-        </div>
-      )}
-      
       <div className="flex gap-3">
         <NeuButton 
           isActive={filterRole === 'cliente'} 
@@ -305,9 +315,9 @@ function AccountManagement() {
 
       {/* Clientes Tab */}
       {filterRole === 'cliente' && (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
           {filteredUsers.length === 0 ? (
-            <p className="text-center text-[var(--color-text-muted)] my-4 text-sm">
+            <p className="col-span-full text-center text-[var(--color-text-muted)] my-4 text-sm">
               {searchTerm.trim()
                 ? `No se encontraron atletas que coincidan con "${searchTerm.trim()}".`
                 : "No hay clientes registrados."}
@@ -376,9 +386,9 @@ function AccountManagement() {
 
       {/* Entrenadores Tab */}
       {filterRole === 'entrenador' && (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
           {filteredUsers.length === 0 ? (
-            <p className="text-center text-[var(--color-text-muted)] my-4 text-sm">
+            <p className="col-span-full text-center text-[var(--color-text-muted)] my-4 text-sm">
               {searchTerm.trim()
                 ? `No se encontraron entrenadores que coincidan con "${searchTerm.trim()}".`
                 : "No hay entrenadores registrados."}
@@ -697,40 +707,73 @@ function AccountManagement() {
 }
 
 function MasterLibrary() {
+  const { ejercicios, rutinas, fichasProgreso, planesSuscripcion } = useStore();
+
+  const items = [
+    {
+      title: "Catálogo de Ejercicios",
+      subtitle: "Ejercicios disponibles en la plataforma",
+      count: ejercicios.length,
+      unit: ejercicios.length === 1 ? "registro" : "registros",
+      icon: Dumbbell,
+      colorClass: "text-[var(--color-accent-blue)]",
+    },
+    {
+      title: "Rutinas Programadas",
+      subtitle: "Sesiones activas asignadas a atletas",
+      count: rutinas.length,
+      unit: rutinas.length === 1 ? "sesión" : "sesiones",
+      icon: Database,
+      colorClass: "text-[var(--color-accent-green)]",
+    },
+    {
+      title: "Fichas de Progreso",
+      subtitle: "Evaluaciones físicas registradas",
+      count: fichasProgreso.length,
+      unit: fichasProgreso.length === 1 ? "ficha" : "fichas",
+      icon: ClipboardCheck,
+      colorClass: "text-[var(--color-accent-blue)]",
+    },
+    {
+      title: "Planes de Membresía",
+      subtitle: "Catálogos de suscripción configurados",
+      count: planesSuscripcion.length,
+      unit: planesSuscripcion.length === 1 ? "plan" : "planes",
+      icon: CreditCard,
+      colorClass: "text-[var(--color-accent-green)]",
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-2xl font-bold text-[var(--color-text-main)]">Biblioteca Maestra</h2>
-      
-      <div className="grid grid-cols-1 gap-4">
-        <NeuCard className="flex justify-between items-center p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full shadow-neu-pressed flex items-center justify-center">
-              <Database className="w-4 h-4 text-[var(--color-accent-blue)]" />
-            </div>
-            <div>
-              <div className="font-bold text-[var(--color-text-main)] text-base">Ejercicios</div>
-              <div className="text-xs text-[var(--color-text-muted)]">245 registros</div>
-            </div>
-          </div>
-          <NeuButton variant="circle" className="w-8 h-8 shadow-neu-pressed text-[var(--color-accent-blue)] !p-0 flex items-center justify-center">
-            <Settings className="w-4 h-4" />
-          </NeuButton>
-        </NeuCard>
+      <div>
+        <h2 className="text-2xl font-bold text-[var(--color-text-main)]">Biblioteca Maestra</h2>
+        <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+          Totales reales sincronizados desde tu base de datos en tiempo real
+        </p>
+      </div>
 
-        <NeuCard className="flex justify-between items-center p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full shadow-neu-pressed flex items-center justify-center">
-              <Database className="w-4 h-4 text-[var(--color-accent-green)]" />
-            </div>
-            <div>
-              <div className="font-bold text-[var(--color-text-main)] text-base">Alimentos</div>
-              <div className="text-xs text-[var(--color-text-muted)]">1200 registros</div>
-            </div>
-          </div>
-          <NeuButton variant="circle" className="w-8 h-8 shadow-neu-pressed text-[var(--color-accent-blue)] !p-0 flex items-center justify-center">
-            <Settings className="w-4 h-4" />
-          </NeuButton>
-        </NeuCard>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NeuCard key={item.title} className="flex justify-between items-center p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl shadow-neu-pressed flex items-center justify-center shrink-0">
+                  <Icon className={`w-5 h-5 ${item.colorClass}`} />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-[var(--color-text-main)] text-base truncate">{item.title}</div>
+                  <div className="text-xs text-[var(--color-text-muted)] truncate">{item.subtitle}</div>
+                </div>
+              </div>
+              <div className="text-right shrink-0 pl-3">
+                <div className="text-xl font-black text-[var(--color-text-main)] tabular-nums">{item.count}</div>
+                <div className="text-[11px] text-[var(--color-text-muted)]">{item.unit}</div>
+              </div>
+            </NeuCard>
+          );
+        })}
       </div>
     </div>
   );

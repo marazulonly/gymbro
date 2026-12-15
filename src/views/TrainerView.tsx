@@ -38,7 +38,8 @@ import {
   Send,
   AlertCircle,
   CreditCard,
-  ArrowUpDown
+  ArrowUpDown,
+  MoreHorizontal
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { ProfileModal } from "@/components/ProfileModal";
@@ -51,6 +52,7 @@ import { AthleteSubscriptionModal } from "@/components/AthleteSubscriptionModal"
 import { TrainerInvitePromptModal } from "@/components/TrainerInvitePromptModal";
 import { AthleteImportExportModal } from "@/components/AthleteImportExportModal";
 import { TrainerMembershipsModule } from "@/views/TrainerMembershipsModule";
+import { showToast, requestConfirm } from "@/components/ui/FeedbackOverlay";
 import { Rutina, EjercicioRutina, Usuario, Ejercicio, ModoControlAcceso, SemaforoPago } from "@/types";
 import { isAthleteAssignedOrCreatedByTrainer } from "@/utils/routineAccess";
 import { calcularSemaforoPago } from "@/utils/subscriptionUtils";
@@ -242,6 +244,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
   const [isClearingRoutines, setIsClearingRoutines] = useState(false);
   const [filterTrainerMode, setFilterTrainerMode] = useState<"mis_atletas" | "todos">("mis_atletas");
   const [expandedAthleteId, setExpandedAthleteId] = useState<string | null>(null);
+  const [moreMenuAthleteId, setMoreMenuAthleteId] = useState<string | null>(null);
 
   // Search state for trainer's athletes
   const [isAthleteSearchOpen, setIsAthleteSearchOpen] = useState(false);
@@ -256,11 +259,17 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
 
   // Auto-collapse expanded athlete card when clicking outside anywhere on the screen
   useEffect(() => {
-    if (!expandedAthleteId) return;
+    if (!expandedAthleteId && !moreMenuAthleteId) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
+
+      if (moreMenuAthleteId && !target.closest(`[data-more-menu="${moreMenuAthleteId}"]`)) {
+        setMoreMenuAthleteId(null);
+      }
+
+      if (!expandedAthleteId) return;
 
       // Do not collapse if interacting inside any modal, portal or dialog
       if (target.closest('.fixed') || target.closest('[role="dialog"]')) {
@@ -283,7 +292,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
     };
-  }, [expandedAthleteId]);
+  }, [expandedAthleteId, moreMenuAthleteId]);
 
   // Modals for web usage stats and exercise completion history
   const [isUsageModalOpen, setIsUsageModalOpen] = useState(false);
@@ -421,8 +430,10 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
     try {
       await clearAthleteRoutines(athleteId);
       setClearRoutinesAthlete(null);
+      showToast("Rutinas del atleta limpiadas correctamente", "success");
     } catch (err) {
       console.error("Error clearing athlete routines:", err);
+      showToast("No se pudieron limpiar las rutinas", "error");
     } finally {
       setIsClearingRoutines(false);
     }
@@ -442,7 +453,9 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
       });
 
       if (res.success) {
-        setInvitationToast(`¡Solicitud enviada a ${invitationAthlete.nombre}! Le aparecerá en tiempo real si está conectado o al reingresar.`);
+        const successMsg = `¡Solicitud enviada a ${invitationAthlete.nombre}! Le aparecerá en tiempo real si está conectado o al reingresar.`;
+        setInvitationToast(successMsg);
+        showToast(successMsg, "success");
         setShowInvitationModal(false);
         setIsAdding(false);
         setDni("");
@@ -451,7 +464,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
         setFecha("");
         setExistingAthleteDetected(null);
       } else {
-        alert(res.message || "No se pudo enviar la solicitud");
+        showToast(res.message || "No se pudo enviar la solicitud", "error");
       }
     } finally {
       setIsSendingInvitation(false);
@@ -500,6 +513,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
     setFecha("");
     setContrasena("0000");
     setExistingAthleteDetected(null);
+    showToast(`Atleta ${newAthleteData.nombre} registrado. Registra su membresía inicial.`, "success");
     
     // Abre la pantalla de Registrar Pago; una vez registrado el pago, se dirigirá a Rutinas
     setPendingRoutineAthleteId(newUserId);
@@ -658,7 +672,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
           </div>
 
           <NeuButton
-            className="hidden sm:flex text-xs font-bold text-[var(--color-accent-blue)] px-3 py-1.5 items-center gap-1.5 shadow-neu-flat h-9"
+            className="flex text-xs font-bold text-[var(--color-accent-blue)] px-2.5 sm:px-3 py-1.5 items-center gap-1.5 shadow-neu-flat h-9"
             onClick={handleOpenAllUsage}
             title={isAdmin ? "Ver ficha de estadísticas de tiempo de uso de todos los usuarios" : "Ver ficha de estadísticas de tiempo de uso de mis atletas"}
           >
@@ -874,9 +888,9 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
         </div>
       )}
 
-      <div className="flex flex-col gap-2.5 pb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start pb-8">
         {displayedAthletes.length === 0 ? (
-          <div className="p-8 rounded-3xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-text-muted)]/15 text-center flex flex-col items-center justify-center gap-2.5 my-2">
+          <div className="md:col-span-2 p-8 rounded-3xl bg-[var(--color-bg-base)] shadow-neu-flat border border-[var(--color-border-subtle)] text-center flex flex-col items-center justify-center gap-2.5 my-2">
             <CreditCard className="w-10 h-10 text-[var(--color-text-muted)] stroke-1" />
             <p className="text-xs font-bold text-[var(--color-text-main)]">
               {athleteSearchTerm.trim()
@@ -901,7 +915,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
               <button
                 type="button"
                 onClick={() => setAthleteSearchTerm("")}
-                className="mt-1 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-white font-bold text-xs shadow-sm hover:opacity-90"
+                className="mt-1 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] font-bold text-xs shadow-sm hover:opacity-90"
               >
                 Limpiar Búsqueda
               </button>
@@ -910,7 +924,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
               <button
                 type="button"
                 onClick={() => setSelectedSemaforoFilter(null)}
-                className="mt-1 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-white font-bold text-xs shadow-sm hover:opacity-90"
+                className="mt-1 px-3 py-1.5 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] font-bold text-xs shadow-sm hover:opacity-90"
               >
                 Mostrar Todos los Atletas
               </button>
@@ -993,27 +1007,26 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
                     </div>
                   </div>
                 ) : (
-                  /* Vista expandida tal cual como está actualmente con botón para contraer */
+                  /* Vista expandida simplificada: 3 acciones principales + menú "Más" */
                   <>
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div className="w-11 h-11 rounded-full shadow-neu-pressed flex items-center justify-center font-bold text-[var(--color-accent-blue)] text-base shrink-0">
                           {athlete.nombre.charAt(0).toUpperCase()}
                         </div>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-[var(--color-text-main)] text-base leading-tight">{athlete.nombre}</span>
-                          <div className="flex items-center gap-2 text-[10px] text-[var(--color-text-muted)] mt-0.5 flex-wrap">
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-bold text-[var(--color-text-main)] text-base leading-tight truncate">{athlete.nombre}</span>
+                          <div className="flex items-center gap-1.5 text-[10px] text-[var(--color-text-muted)] mt-1 flex-wrap">
                             <span
-                              className={`px-1.5 py-0.2 rounded-md ${
+                              className={`px-1.5 py-0.5 rounded-md font-bold ${
                                 athlete.estado_suscripcion === "inactivo"
-                                  ? "bg-red-100 text-red-600"
-                                  : "bg-green-100 text-green-600"
+                                  ? "bg-red-500/15 text-red-500"
+                                  : "bg-emerald-500/15 text-emerald-500"
                               }`}
                             >
                               {athlete.estado_suscripcion === "inactivo" ? "Inactivo" : "Activo"}
                             </span>
 
-                            {/* Botón semáforo: solo el círculo de color en forma de botón, sin texto */}
                             <button
                               type="button"
                               onClick={() => {
@@ -1021,25 +1034,24 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
                                 setPendingRoutineAthleteId(null);
                                 setSubscriptionModalAthlete(athlete);
                               }}
-                              className={`w-5 h-5 rounded-full shadow-neu-flat hover:shadow-neu-pressed flex items-center justify-center transition-all active:scale-95 border ${semaforoPago.badgeBorder} ${semaforoPago.badgeBg}`}
+                              className={`px-2 py-0.5 rounded-full shadow-neu-flat hover:shadow-neu-pressed flex items-center gap-1 transition-all active:scale-95 border font-bold ${semaforoPago.badgeBorder} ${semaforoPago.badgeBg} ${semaforoPago.badgeText}`}
                               title={`Control de Membresía (${semaforoPago.label}) - Vence: ${athlete.suscripcion?.fecha_fin || 'Sin fecha'}`}
-                              aria-label="Control de Membresía"
                             >
-                              <span className={`w-2.5 h-2.5 rounded-full ${semaforoPago.dotColor} shadow-sm`} />
+                              <span className={`w-2 h-2 rounded-full ${semaforoPago.dotColor}`} />
+                              <span>{semaforoPago.label}</span>
                             </button>
 
-                            {/* Access Mode Badge */}
                             <span
-                              className={`px-2 py-0.2 rounded-md font-bold flex items-center gap-1 ${
+                              className={`px-2 py-0.5 rounded-md font-bold flex items-center gap-1 ${
                                 modoAcceso === "siempre_visible"
-                                  ? "bg-emerald-100 text-emerald-700"
+                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                   : modoAcceso === "solo_hoy"
-                                  ? "bg-blue-100 text-blue-700"
+                                  ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
                                   : modoAcceso === "horario_manual"
                                   ? athlete.control_acceso?.manual_activo !== false
-                                    ? "bg-emerald-100 text-emerald-700"
-                                    : "bg-red-100 text-red-700"
-                                  : "bg-purple-100 text-purple-700"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-red-500/15 text-red-600 dark:text-red-400"
+                                  : "bg-purple-500/15 text-purple-600 dark:text-purple-400"
                               }`}
                             >
                               <Lock className="w-2.5 h-2.5" />
@@ -1057,139 +1069,193 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        <NeuButton
-                          variant="circle"
-                          className="w-8 h-8 shadow-neu-flat text-[var(--color-text-muted)] !p-0 flex items-center justify-center"
-                          onClick={() => setSelectedUserId(athlete.id)}
-                          title="Editar Perfil"
-                        >
-                          <User className="w-4 h-4" />
-                        </NeuButton>
-
-                        <button
-                          type="button"
-                          className="w-8 h-8 rounded-full shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] active:scale-95"
-                          onClick={() => setExpandedAthleteId(null)}
-                          title="Contraer ficha"
-                          aria-label="Contraer ficha"
-                        >
-                          <ChevronUp className="w-4 h-4 stroke-[2.5]" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className="w-8 h-8 rounded-full shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] active:scale-95 shrink-0"
+                        onClick={() => {
+                          setMoreMenuAthleteId(null);
+                          setExpandedAthleteId(null);
+                        }}
+                        title="Contraer ficha"
+                        aria-label="Contraer ficha"
+                      >
+                        <ChevronUp className="w-4 h-4 stroke-[2.5]" />
+                      </button>
                     </div>
 
-                    {/* Routine status info banner */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-[var(--color-bg-base)] p-2.5 rounded-xl shadow-neu-pressed gap-2">
-                      <div className="flex items-center gap-2 text-xs">
+                    {/* Resumen rápido de rutinas y evaluación */}
+                    <div className="flex items-center justify-between flex-wrap gap-2 bg-[var(--color-surface-inset)] p-2.5 rounded-xl shadow-neu-pressed text-xs">
+                      <div className="flex items-center gap-2">
                         <Dumbbell className="w-4 h-4 text-[var(--color-accent-blue)] shrink-0" />
-                        <span className="text-[var(--color-text-main)] font-bold">
+                        <span className="text-[var(--color-text-main)] font-bold tabular-nums">
                           {athleteRoutinesCount > 0 ? `${athleteRoutinesCount} Días de Rutina` : "Sin rutinas"}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <NeuButton
-                          className="px-2 py-1 text-[11px] text-[var(--color-accent-blue)] font-bold flex items-center gap-1 h-7 shadow-neu-flat"
-                          onClick={() => setAccessModalAthlete(athlete)}
-                          title="Configurar Control de Acceso a Rutinas (Siempre visible, Solo hoy, Manual, Franja horaria)"
-                        >
-                          <Lock className="w-3 h-3 text-[var(--color-accent-blue)]" />
-                          <span>Acceso</span>
-                        </NeuButton>
-
-                        <NeuButton
-                          className="px-2 py-1 text-[11px] text-[var(--color-accent-green)] font-bold flex items-center gap-1 h-7 shadow-neu-flat"
-                          onClick={() => handleOpenAthleteExercises(athlete.id)}
-                          title="Ver ejercicios completados por esta atleta"
-                        >
-                          <Check className="w-3 h-3 stroke-[2.5]" />
-                          <span>Ejercicios</span>
-                        </NeuButton>
-
-                        <NeuButton
-                          className="hidden sm:flex px-2 py-1 text-[11px] text-[var(--color-accent-blue)] font-bold items-center gap-1 h-7 shadow-neu-flat"
-                          onClick={() => handleOpenAthleteUsage(athlete.id)}
-                          title="Ver ficha de tiempos de uso de esta atleta"
-                        >
-                          <Clock className="w-3 h-3" />
-                          <span>Tiempo</span>
-                        </NeuButton>
-
-                        <NeuButton
-                          className="px-2.5 py-1 text-[11px] text-[var(--color-accent-blue)] font-bold flex items-center gap-1 h-7 shadow-neu-flat"
-                          onClick={() => onManageRoutines(athlete.id, "progreso")}
-                          title="Ver pantalla Tu Progreso de la atleta"
-                        >
-                          <Activity className="w-3 h-3" />
-                          <span>Progreso</span>
-                        </NeuButton>
-
-                        <NeuButton
-                          className="px-2.5 py-1 text-[11px] text-[var(--color-text-main)] font-bold flex items-center gap-1 h-7 shadow-neu-flat"
-                          onClick={() => onManageRoutines(athlete.id, "gestionar")}
-                          title="Editar rutinas y ejercicios"
-                        >
-                          <Sliders className="w-3 h-3" />
-                          <span>Rutinas</span>
-                        </NeuButton>
-
-                        <NeuButton
-                          className={`px-2 py-1 text-[11px] font-bold flex items-center gap-1 h-7 shadow-neu-flat transition-colors ${
-                            athleteRoutinesCount > 0
-                              ? "text-red-600 dark:text-red-400 hover:text-red-700"
-                              : "text-[var(--color-text-muted)] opacity-50 cursor-not-allowed"
-                          }`}
-                          onClick={() => {
-                            if (athleteRoutinesCount > 0) {
-                              setClearRoutinesAthlete(athlete);
-                            }
-                          }}
-                          disabled={athleteRoutinesCount === 0}
-                          title={
-                            athleteRoutinesCount > 0
-                              ? "Limpiar todas las rutinas recomendadas a este atleta"
-                              : "No tiene rutinas recomendadas para limpiar"
-                          }
-                        >
-                          <Trash2 className="w-3 h-3 text-red-500 shrink-0" />
-                          <span>Limpiar rutinas</span>
-                        </NeuButton>
-                      </div>
-                    </div>
-
-                    {/* Progress quick glance & action */}
-                    <div className="flex items-center justify-between pt-1 border-t border-[var(--color-text-muted)]/20">
-                      <div className="flex items-center gap-2">
-                        <Activity className="w-3.5 h-3.5 text-[var(--color-accent-blue)]" />
-                        <span className="text-[11px] font-medium text-[var(--color-text-muted)]">{checkinText}</span>
+                      <div className="flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-[var(--color-accent-blue)] shrink-0" />
+                        <span className="text-[11px] font-medium text-[var(--color-text-muted)] tabular-nums">{checkinText}</span>
                         {daysBadge !== null && (
                           <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
                               daysBadge < 0
-                                ? "bg-red-100 text-red-600"
+                                ? "bg-red-500/15 text-red-500"
                                 : daysBadge <= 3
-                                ? "bg-amber-100 text-amber-700"
-                                : "bg-emerald-100 text-emerald-700"
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                             }`}
                           >
                             {daysBadge < 0 ? `${Math.abs(daysBadge)}d atrasado` : daysBadge === 0 ? "Hoy" : `${daysBadge}d`}
                           </span>
                         )}
                       </div>
+                    </div>
+
+                    {/* 3 Acciones Principales + Menú "Más" */}
+                    <div className="flex items-center gap-2 pt-1 flex-wrap sm:flex-nowrap relative">
+                      <NeuButton
+                        className="flex-1 min-w-[92px] h-9 px-2.5 text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] flex items-center justify-center gap-1.5 shadow-sm"
+                        onClick={() => onManageRoutines(athlete.id, "gestionar")}
+                        title="Editar rutinas y ejercicios"
+                      >
+                        <Sliders className="w-3.5 h-3.5 shrink-0" />
+                        <span>Rutinas</span>
+                      </NeuButton>
 
                       <NeuButton
-                        className={`px-3 py-1 text-xs font-bold flex items-center gap-1 h-8 ${
-                          ficha 
-                            ? "text-[var(--color-text-muted)]" 
-                            : "text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30 shadow-neu-flat"
+                        className={`flex-1 min-w-[110px] h-9 px-2.5 text-xs font-bold flex items-center justify-center gap-1.5 shadow-neu-flat ${
+                          ficha
+                            ? "text-[var(--color-accent-blue)]"
+                            : "text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/30"
                         }`}
                         onClick={() => setProgressModalAthlete(athlete)}
-                        title={ficha ? "Ver Ficha de Progreso" : "Crear Ficha Inicial requerida para iniciar entrenamiento"}
+                        title={ficha ? "Abrir Ficha Antropométrica y chequeos" : "Crear Ficha Inicial requerida"}
                       >
-                        <Scale className="w-3.5 h-3.5" />
-                        {ficha ? "Ficha" : "Crear Ficha Inicial"}
+                        <Scale className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{ficha ? "Progreso / Ficha" : "Ficha Inicial"}</span>
                       </NeuButton>
+
+                      <NeuButton
+                        className="flex-1 min-w-[96px] h-9 px-2.5 text-xs font-bold text-[var(--color-text-main)] flex items-center justify-center gap-1.5 shadow-neu-flat"
+                        onClick={() => {
+                          setAutoOpenPaymentForm(false);
+                          setPendingRoutineAthleteId(null);
+                          setSubscriptionModalAthlete(athlete);
+                        }}
+                        title="Gestionar membresía y pagos"
+                      >
+                        <CreditCard className="w-3.5 h-3.5 text-[var(--color-accent-blue)] shrink-0" />
+                        <span>Membresía</span>
+                      </NeuButton>
+
+                      {/* Menú contextual "••• Más" */}
+                      <div className="relative shrink-0" data-more-menu={athlete.id}>
+                        <NeuButton
+                          type="button"
+                          className={`h-9 px-2.5 text-xs font-bold flex items-center gap-1 ${
+                            moreMenuAthleteId === athlete.id
+                              ? "shadow-neu-pressed text-[var(--color-accent-blue)]"
+                              : "shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMoreMenuAthleteId((prev) => (prev === athlete.id ? null : athlete.id));
+                          }}
+                          title="Más acciones"
+                          aria-label="Más acciones del atleta"
+                          aria-expanded={moreMenuAthleteId === athlete.id}
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                          <span className="hidden sm:inline">Más</span>
+                        </NeuButton>
+
+                        {moreMenuAthleteId === athlete.id && (
+                          <div
+                            className="absolute right-0 bottom-full mb-2 w-56 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-2xl p-1.5 z-30 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuAthleteId(null);
+                                onManageRoutines(athlete.id, "progreso");
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)] flex items-center gap-2.5 transition-colors"
+                            >
+                              <Activity className="w-3.5 h-3.5 text-[var(--color-accent-blue)] shrink-0" />
+                              <span>Ver "Tu Progreso"</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuAthleteId(null);
+                                setAccessModalAthlete(athlete);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)] flex items-center gap-2.5 transition-colors"
+                            >
+                              <Lock className="w-3.5 h-3.5 text-[var(--color-accent-blue)] shrink-0" />
+                              <span>Control de Acceso</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuAthleteId(null);
+                                handleOpenAthleteExercises(athlete.id);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)] flex items-center gap-2.5 transition-colors"
+                            >
+                              <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <span>Ejercicios Realizados</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuAthleteId(null);
+                                handleOpenAthleteUsage(athlete.id);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)] flex items-center gap-2.5 transition-colors"
+                            >
+                              <Clock className="w-3.5 h-3.5 text-[var(--color-accent-blue)] shrink-0" />
+                              <span>Tiempos de Uso</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuAthleteId(null);
+                                setSelectedUserId(athlete.id);
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)] flex items-center gap-2.5 transition-colors"
+                            >
+                              <User className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" />
+                              <span>Editar Perfil</span>
+                            </button>
+
+                            <div className="my-1 border-t border-[var(--color-border-subtle)]" />
+
+                            <button
+                              type="button"
+                              disabled={athleteRoutinesCount === 0}
+                              onClick={() => {
+                                if (athleteRoutinesCount === 0) return;
+                                setMoreMenuAthleteId(null);
+                                setClearRoutinesAthlete(athlete);
+                              }}
+                              className={`w-full px-3 py-2 rounded-xl text-left text-xs font-bold flex items-center gap-2.5 transition-colors ${
+                                athleteRoutinesCount > 0
+                                  ? "text-red-500 hover:bg-red-500/10"
+                                  : "text-[var(--color-text-muted)] opacity-50 cursor-not-allowed"
+                              }`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Limpiar rutinas</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}
@@ -1409,6 +1475,8 @@ function RoutineManager({
   const [quickAddTargetRoutineId, setQuickAddTargetRoutineId] = useState<string | null>(null);
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [selectedMuscleFilter, setSelectedMuscleFilter] = useState<string>("todos");
+  const [selectedPickerExerciseIds, setSelectedPickerExerciseIds] = useState<string[]>([]);
+  const [routineAthleteSearch, setRoutineAthleteSearch] = useState("");
 
   // Inline Quick Exercise Parameter Editor State
   const [editingExerciseParam, setEditingExerciseParam] = useState<{
@@ -1511,11 +1579,9 @@ function RoutineManager({
 
   const startCreateRoutine = (suggestedDay?: number) => {
     if (athleteRoutines.length >= 7) {
-      const msg = "⚠️ Límite alcanzado: Solo pueden aparecer como máximo 7 días de rutinas. El atleta ya tiene los 7 días de la semana programados (ningún día se puede repetir).";
+      const msg = "Límite alcanzado: Solo pueden aparecer como máximo 7 días de rutinas. El atleta ya tiene los 7 días de la semana programados.";
       setDuplicateWarning(msg);
-      try {
-        window.alert(msg);
-      } catch (_) {}
+      showToast(msg, "warning");
       return;
     }
     setEditingRoutineId(null);
@@ -1544,6 +1610,7 @@ function RoutineManager({
     setIsSyncing(true);
     try {
       await assignBasePlanToAthlete(currentAthlete.id, currentUser?.id || "entrenador1");
+      showToast(`Plan base de 5 días asignado a ${currentAthlete.nombre}`, "success");
     } finally {
       setIsSyncing(false);
     }
@@ -1555,67 +1622,106 @@ function RoutineManager({
     try {
       await copyRoutinesToAthlete(sourceAthleteIdForCopy, currentAthlete.id, currentUser?.id || "entrenador1");
       setIsCopyModalOpen(false);
+      showToast(`Rutinas copiadas a ${currentAthlete.nombre}`, "success");
     } finally {
       setIsSyncing(false);
     }
   };
 
-  const handleAddExerciseToRoutine = async (ej: Ejercicio) => {
+  const openExercisePicker = (targetRoutineId: string | null) => {
+    setQuickAddTargetRoutineId(targetRoutineId);
+    setSelectedPickerExerciseIds([]);
+    setExerciseSearch("");
+    setExercisePickerOpen(true);
+  };
+
+  const togglePickerExercise = (ej: Ejercicio) => {
+    const targetDay = quickAddTargetRoutineId
+      ? rutinas.find((r) => r.id === quickAddTargetRoutineId)?.dia_semana ?? 1
+      : formDiaSemana;
+    const check = checkExerciseDuplicateOnDay(ej.id, targetDay, quickAddTargetRoutineId || editingRoutineId);
+    if (check.isDuplicate) {
+      const dayName = getDiaSemanaNombre(targetDay);
+      const warningMsg = `El ejercicio "${ej.nombre}" ya está asignado en este día (${dayName}).`;
+      setDuplicateWarning(warningMsg);
+      showToast(warningMsg, "warning");
+      return;
+    }
+
+    setSelectedPickerExerciseIds((prev) =>
+      prev.includes(ej.id) ? prev.filter((id) => id !== ej.id) : [...prev, ej.id]
+    );
+  };
+
+  const handleConfirmMultiAddExercises = async () => {
+    if (selectedPickerExerciseIds.length === 0) return;
+    const selectedExercises = ejercicios.filter((ej) => selectedPickerExerciseIds.includes(ej.id));
+
     if (quickAddTargetRoutineId) {
       const targetRutina = rutinas.find((r) => r.id === quickAddTargetRoutineId);
       const targetDay = targetRutina?.dia_semana ?? 1;
-      const check = checkExerciseDuplicateOnDay(ej.id, targetDay, quickAddTargetRoutineId);
-      if (check.isDuplicate) {
-        const dayName = getDiaSemanaNombre(targetDay);
-        const warningMsg = `⚠️ Advertencia: El ejercicio "${ej.nombre}" ya está asignado en este día (${dayName}). No se puede duplicar el mismo ejercicio en el mismo día.`;
-        setDuplicateWarning(warningMsg);
-        try {
-          window.alert(warningMsg);
-        } catch (_) {}
-        return;
+      let addedCount = 0;
+
+      setIsSyncing(true);
+      try {
+        for (const ej of selectedExercises) {
+          const check = checkExerciseDuplicateOnDay(ej.id, targetDay, quickAddTargetRoutineId);
+          if (check.isDuplicate) continue;
+          const erPayload: EjercicioRutina = {
+            id: `er_${quickAddTargetRoutineId}_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+            id_rutina: quickAddTargetRoutineId,
+            id_ejercicio: ej.id,
+            series_objetivo: 3,
+            reps_objetivo: "10-12",
+            tempo: "3-0-1-0",
+            descanso_segundos: 90,
+            rpe_objetivo: 8,
+          };
+          await addEjercicioRutina(erPayload);
+          addedCount += 1;
+        }
+      } finally {
+        setIsSyncing(false);
       }
 
-      // Adding directly to an existing routine on the screen
-      const erPayload: EjercicioRutina = {
-        id: `er_${quickAddTargetRoutineId}_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-        id_rutina: quickAddTargetRoutineId,
-        id_ejercicio: ej.id,
-        series_objetivo: 3,
-        reps_objetivo: "10-12",
-        tempo: "3-0-1-0",
-        descanso_segundos: 90,
-        rpe_objetivo: 8,
-      };
-      await addEjercicioRutina(erPayload);
+      if (addedCount > 0) {
+        showToast(
+          addedCount === 1 ? "1 ejercicio añadido a la rutina" : `${addedCount} ejercicios añadidos a la rutina`,
+          "success"
+        );
+      }
       setQuickAddTargetRoutineId(null);
+      setSelectedPickerExerciseIds([]);
       setExercisePickerOpen(false);
       setExerciseSearch("");
       return;
     }
 
-    // Adding inside the routine form
-    const check = checkExerciseDuplicateOnDay(ej.id, formDiaSemana, editingRoutineId);
-    if (check.isDuplicate) {
-      const dayName = getDiaSemanaNombre(formDiaSemana);
-      const warningMsg = `⚠️ Advertencia: El ejercicio "${ej.nombre}" ya está asignado en este día (${dayName}). No se puede duplicar el mismo ejercicio en el mismo día.`;
-      setDuplicateWarning(warningMsg);
-      try {
-        window.alert(warningMsg);
-      } catch (_) {}
-      return;
+    // Adding inside routine creation/edit form
+    const newItems: RoutineFormExercise[] = [];
+    for (const ej of selectedExercises) {
+      const check = checkExerciseDuplicateOnDay(ej.id, formDiaSemana, editingRoutineId);
+      if (check.isDuplicate || formExercises.some((item) => item.id_ejercicio === ej.id)) continue;
+      newItems.push({
+        tempId: `tmp_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+        id_ejercicio: ej.id,
+        nombre_ejercicio: ej.nombre,
+        series_objetivo: 3,
+        reps_objetivo: "10-12",
+        tempo: "3-0-1-0",
+        descanso_segundos: 90,
+        rpe_objetivo: 8,
+      });
     }
 
-    const newEx: RoutineFormExercise = {
-      tempId: `tmp_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-      id_ejercicio: ej.id,
-      nombre_ejercicio: ej.nombre,
-      series_objetivo: 3,
-      reps_objetivo: "10-12",
-      tempo: "3-0-1-0",
-      descanso_segundos: 90,
-      rpe_objetivo: 8,
-    };
-    setFormExercises((prev) => [...prev, newEx]);
+    if (newItems.length > 0) {
+      setFormExercises((prev) => [...prev, ...newItems]);
+      showToast(
+        newItems.length === 1 ? "1 ejercicio añadido al formulario" : `${newItems.length} ejercicios añadidos al formulario`,
+        "success"
+      );
+    }
+    setSelectedPickerExerciseIds([]);
     setExercisePickerOpen(false);
     setExerciseSearch("");
   };
@@ -1631,8 +1737,15 @@ function RoutineManager({
   };
 
   const handleDirectDeleteExerciseFromRoutine = async (erId: string, exName: string) => {
-    if (window.confirm(`¿Quitar "${exName}" de esta rutina?`)) {
+    const confirmed = await requestConfirm({
+      title: "Quitar ejercicio",
+      message: `¿Quitar "${exName}" de esta rutina?`,
+      confirmText: "Sí, quitar",
+      variant: "danger",
+    });
+    if (confirmed) {
       await deleteEjercicioRutina(erId);
+      showToast(`"${exName}" quitado de la rutina`, "info");
     }
   };
 
@@ -1649,6 +1762,7 @@ function RoutineManager({
         rpe_objetivo: Number(editingExerciseParam.rpe) || 8,
       };
       await updateEjercicioRutina(updated);
+      showToast("Parámetros actualizados", "success");
     }
     setEditingExerciseParam(null);
   };
@@ -1663,11 +1777,9 @@ function RoutineManager({
     if (duplicateId) {
       const dupEx = ejercicios.find((ex) => ex.id === duplicateId);
       const dayName = getDiaSemanaNombre(formDiaSemana);
-      const warningMsg = `⚠️ Advertencia: El ejercicio "${dupEx?.nombre || 'seleccionado'}" está duplicado en este día (${dayName}). No se puede duplicar el mismo ejercicio en el mismo día.`;
+      const warningMsg = `El ejercicio "${dupEx?.nombre || 'seleccionado'}" está duplicado en este día (${dayName}).`;
       setDuplicateWarning(warningMsg);
-      try {
-        window.alert(warningMsg);
-      } catch (_) {}
+      showToast(warningMsg, "warning");
       return;
     }
 
@@ -1682,28 +1794,26 @@ function RoutineManager({
     if (conflictingEr) {
       const confEx = ejercicios.find((ex) => ex.id === conflictingEr.id_ejercicio);
       const dayName = getDiaSemanaNombre(formDiaSemana);
-      const warningMsg = `⚠️ Advertencia: El ejercicio "${confEx?.nombre || 'seleccionado'}" ya está asignado en otra sesión de este mismo día (${dayName}). No se puede duplicar en el mismo día.`;
+      const warningMsg = `El ejercicio "${confEx?.nombre || 'seleccionado'}" ya está asignado en otra sesión de este mismo día (${dayName}).`;
       setDuplicateWarning(warningMsg);
-      try {
-        window.alert(warningMsg);
-      } catch (_) {}
+      showToast(warningMsg, "warning");
       return;
     }
 
     // Enforce maximum 7 routine days and no repeating days
     if (isCreatingNew) {
       if (athleteRoutines.length >= 7) {
-        const msg = "⚠️ Advertencia: Solo pueden aparecer como máximo 7 días de rutinas. El atleta ya tiene los 7 días asignados.";
+        const msg = "Solo pueden aparecer como máximo 7 días de rutinas. El atleta ya tiene los 7 días asignados.";
         setDuplicateWarning(msg);
-        try { window.alert(msg); } catch (_) {}
+        showToast(msg, "warning");
         return;
       }
       const dayAlreadyExists = athleteRoutines.some((r) => r.dia_semana === formDiaSemana);
       if (dayAlreadyExists) {
         const dayName = getDiaSemanaNombre(formDiaSemana);
-        const msg = `⚠️ Advertencia: El día ${dayName} ya tiene una rutina asignada. Solo pueden aparecer como máximo 7 días de rutinas y ningún día se puede repetir.`;
+        const msg = `El día ${dayName} ya tiene una rutina asignada. Ningún día se puede repetir.`;
         setDuplicateWarning(msg);
-        try { window.alert(msg); } catch (_) {}
+        showToast(msg, "warning");
         return;
       }
     } else if (editingRoutineId) {
@@ -1712,9 +1822,9 @@ function RoutineManager({
       );
       if (dayAlreadyExists) {
         const dayName = getDiaSemanaNombre(formDiaSemana);
-        const msg = `⚠️ Advertencia: El día ${dayName} ya tiene una rutina asignada. Solo pueden aparecer como máximo 7 días de rutinas y ningún día se puede repetir.`;
+        const msg = `El día ${dayName} ya tiene una rutina asignada. Ningún día se puede repetir.`;
         setDuplicateWarning(msg);
-        try { window.alert(msg); } catch (_) {}
+        showToast(msg, "warning");
         return;
       }
     }
@@ -1746,6 +1856,7 @@ function RoutineManager({
           };
           await addEjercicioRutina(erPayload);
         }
+        showToast("Rutina creada correctamente", "success");
       } else if (editingRoutineId) {
         const updatedRutina: Rutina = {
           id: editingRoutineId,
@@ -1776,6 +1887,7 @@ function RoutineManager({
           };
           await addEjercicioRutina(erPayload);
         }
+        showToast("Rutina actualizada correctamente", "success");
       }
 
       setEditingRoutineId(null);
@@ -1786,8 +1898,15 @@ function RoutineManager({
   };
 
   const handleDeleteRoutine = async (id: string, nombre: string) => {
-    if (window.confirm(`¿Estás seguro de que deseas eliminar la rutina "${nombre}" y todos sus ejercicios?`)) {
+    const confirmed = await requestConfirm({
+      title: "Eliminar rutina",
+      message: `¿Estás seguro de que deseas eliminar la rutina "${nombre}" y todos sus ejercicios?`,
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+    });
+    if (confirmed) {
       await deleteRutina(id);
+      showToast(`Rutina "${nombre}" eliminada`, "info");
     }
   };
 
@@ -1887,10 +2006,7 @@ function RoutineManager({
             <NeuButton
               type="button"
               className="px-3 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1"
-              onClick={() => {
-                setQuickAddTargetRoutineId(null);
-                setExercisePickerOpen(true);
-              }}
+              onClick={() => openExercisePicker(null)}
             >
               <Plus className="w-3.5 h-3.5" />
               Añadir Ejercicio
@@ -1904,16 +2020,13 @@ function RoutineManager({
               <NeuButton
                 type="button"
                 className="text-[var(--color-accent-blue)] text-xs font-bold mt-1"
-                onClick={() => {
-                  setQuickAddTargetRoutineId(null);
-                  setExercisePickerOpen(true);
-                }}
+                onClick={() => openExercisePicker(null)}
               >
                 Seleccionar de Biblioteca
               </NeuButton>
             </NeuCard>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <AnimatePresence>
                 {formExercises.map((ex, index) => (
                   <motion.div
@@ -1922,15 +2035,15 @@ function RoutineManager({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
                   >
-                    <NeuCard className="p-3 flex flex-col gap-2.5">
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-xs text-[var(--color-accent-blue)] uppercase tracking-wider truncate max-w-[240px]">
+                    <NeuCard className="p-3.5 flex flex-col gap-2.5">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="font-bold text-xs text-[var(--color-accent-blue)] uppercase tracking-wider truncate">
                           {index + 1}. {ex.nombre_ejercicio}
                         </span>
                         <NeuButton
                           type="button"
                           variant="circle"
-                          className="w-7 h-7 shadow-neu-flat text-red-500 !p-0 flex items-center justify-center"
+                          className="w-7 h-7 shadow-neu-flat text-red-500 !p-0 flex items-center justify-center shrink-0"
                           onClick={() => handleRemoveFormExercise(ex.tempId)}
                           title="Disminuir / Quitar ejercicio"
                         >
@@ -1938,7 +2051,7 @@ function RoutineManager({
                         </NeuButton>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <NeuInput
                           label="Series"
                           type="number"
@@ -1946,7 +2059,7 @@ function RoutineManager({
                           onChange={(e) =>
                             handleUpdateFormExercise(ex.tempId, "series_objetivo", Number(e.target.value))
                           }
-                          className="text-center text-xs h-9 font-bold"
+                          className="text-center text-xs h-9 font-bold tabular-nums"
                           required
                         />
                         <NeuInput
@@ -1955,7 +2068,7 @@ function RoutineManager({
                           onChange={(e) =>
                             handleUpdateFormExercise(ex.tempId, "reps_objetivo", e.target.value)
                           }
-                          className="text-center text-xs h-9 font-bold"
+                          className="text-center text-xs h-9 font-bold tabular-nums"
                           placeholder="10-12"
                           required
                         />
@@ -1966,7 +2079,7 @@ function RoutineManager({
                           onChange={(e) =>
                             handleUpdateFormExercise(ex.tempId, "descanso_segundos", Number(e.target.value))
                           }
-                          className="text-center text-xs h-9"
+                          className="text-center text-xs h-9 tabular-nums"
                           placeholder="90"
                         />
                         <NeuInput
@@ -1976,12 +2089,50 @@ function RoutineManager({
                           onChange={(e) =>
                             handleUpdateFormExercise(ex.tempId, "rpe_objetivo", Number(e.target.value))
                           }
-                          className="text-center text-xs h-9"
+                          className="text-center text-xs h-9 tabular-nums"
                           placeholder="8"
                         />
                       </div>
 
-                      <div className="flex gap-2 items-center">
+                      {/* Quick Presets for Rest & RPE */}
+                      <div className="flex flex-col gap-1.5 pt-0.5">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-[10px] font-semibold text-[var(--color-text-muted)] mr-0.5">Descanso:</span>
+                          {[45, 60, 90, 120].map((sec) => (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => handleUpdateFormExercise(ex.tempId, "descanso_segundos", sec)}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold tabular-nums transition-all ${
+                                Number(ex.descanso_segundos) === sec
+                                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
+                                  : "bg-[var(--color-surface-inset)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                              }`}
+                            >
+                              {sec}s
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-[10px] font-semibold text-[var(--color-text-muted)] mr-0.5">RPE:</span>
+                          {[6, 7, 8, 9, 10].map((val) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => handleUpdateFormExercise(ex.tempId, "rpe_objetivo", val)}
+                              className={`w-6 h-5 rounded-lg text-[10px] font-bold tabular-nums transition-all flex items-center justify-center ${
+                                Number(ex.rpe_objetivo) === val
+                                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
+                                  : "bg-[var(--color-surface-inset)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 items-center pt-0.5">
                         <span className="text-[10px] text-[var(--color-text-muted)] pl-1 font-medium">Tempo:</span>
                         <input
                           type="text"
@@ -1989,7 +2140,7 @@ function RoutineManager({
                           onChange={(e) =>
                             handleUpdateFormExercise(ex.tempId, "tempo", e.target.value)
                           }
-                          className="w-28 text-center rounded-lg bg-[var(--color-bg-base)] px-2 py-0.5 text-xs text-[var(--color-text-main)] shadow-neu-pressed outline-none"
+                          className="w-28 text-center rounded-lg bg-[var(--color-bg-base)] px-2 py-0.5 text-xs text-[var(--color-text-main)] shadow-neu-pressed outline-none tabular-nums"
                           placeholder="3-0-1-0"
                         />
                       </div>
@@ -2068,37 +2219,65 @@ function RoutineManager({
         </NeuButton>
       </div>
 
-      {/* Athlete Selector Horizontal Pills */}
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-[var(--color-text-muted)] pl-1">Seleccionar Atleta</span>
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {athletes.map((a) => {
-            const count = rutinas.filter((r) => isAthleteRoutine(r, a)).length;
-            const isSelected = effectiveAthleteId === a.id;
-            return (
+      {/* Athlete Selector with Search & Horizontal Pills */}
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+          <span className="text-xs font-semibold text-[var(--color-text-muted)]">Seleccionar Atleta ({athletes.length})</span>
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
+            <input
+              type="text"
+              value={routineAthleteSearch}
+              onChange={(e) => setRoutineAthleteSearch(e.target.value)}
+              placeholder="Filtrar atleta..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-pressed text-xs text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-blue)]"
+            />
+            {routineAthleteSearch && (
               <button
-                key={a.id}
-                onClick={() => onSelectAthlete(a.id)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
-                  isSelected
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-accent-blue)]"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
-                }`}
+                type="button"
+                onClick={() => setRoutineAthleteSearch("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                aria-label="Limpiar filtro"
               >
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${
-                  isSelected ? "bg-[var(--color-accent-blue)] text-white" : "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-text-muted)]"
-                }`}>
-                  {a.nombre.charAt(0)}
-                </div>
-                <span>{a.nombre}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                  count > 0 ? "bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]" : "bg-gray-200 text-gray-500"
-                }`}>
-                  {count}d
-                </span>
+                <X className="w-3.5 h-3.5" />
               </button>
-            );
-          })}
+            )}
+          </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {athletes
+            .filter((a) => {
+              if (!routineAthleteSearch.trim()) return true;
+              const q = routineAthleteSearch.toLowerCase().trim();
+              return a.nombre.toLowerCase().includes(q) || (a.dni || "").toLowerCase().includes(q);
+            })
+            .map((a) => {
+              const count = rutinas.filter((r) => isAthleteRoutine(r, a)).length;
+              const isSelected = effectiveAthleteId === a.id;
+              return (
+                <button
+                  key={a.id}
+                  onClick={() => onSelectAthlete(a.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
+                    isSelected
+                      ? "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-accent-blue)] ring-1 ring-[var(--color-accent-blue)]/40"
+                      : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
+                  }`}
+                >
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                    isSelected ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)]" : "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-text-muted)]"
+                  }`}>
+                    {a.nombre.charAt(0)}
+                  </div>
+                  <span>{a.nombre}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-md tabular-nums ${
+                    count > 0 ? "bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]" : "bg-[var(--color-surface-inset)] text-[var(--color-text-muted)]"
+                  }`}>
+                    {count}d
+                  </span>
+                </button>
+              );
+            })}
         </div>
       </div>
 
@@ -2169,208 +2348,210 @@ function RoutineManager({
         </div>
       </NeuCard>
 
-      {/* Control de Membresía y Semáforo de Pagos Card */}
-      {currentAthlete && (() => {
-        const semaforoPago = calcularSemaforoPago(currentAthlete.suscripcion?.fecha_fin);
-        return (
-          <NeuCard className="hidden sm:flex p-3.5 flex-col gap-2.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
-                  <CreditCard className="w-4 h-4" />
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Membresía</h3>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1.5 ${semaforoPago.badgeBg} ${semaforoPago.badgeText} ${semaforoPago.badgeBorder}`}
-                    >
-                      <span className={`w-2 h-2 rounded-full ${semaforoPago.dotColor}`} />
-                      <span>{semaforoPago.label}</span>
+      {/* Control de Membresía y Control de Acceso (visibles en móvil y lado a lado en desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {currentAthlete && (() => {
+          const semaforoPago = calcularSemaforoPago(currentAthlete.suscripcion?.fecha_fin);
+          return (
+            <NeuCard className="flex p-3.5 flex-col gap-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
+                    <CreditCard className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Membresía</h3>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1.5 ${semaforoPago.badgeBg} ${semaforoPago.badgeText} ${semaforoPago.badgeBorder}`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${semaforoPago.dotColor}`} />
+                        <span>{semaforoPago.label}</span>
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-[var(--color-text-muted)] tabular-nums">
+                      {currentAthlete.suscripcion?.nombre_plan ? (
+                        <>Plan: <strong className="text-[var(--color-text-main)]">{currentAthlete.suscripcion.nombre_plan}</strong> • </>
+                      ) : (
+                        <span className="italic">Sin plan asignado • </span>
+                      )}
+                      Vence:{" "}
+                      <strong className="text-[var(--color-text-main)]">
+                        {currentAthlete.suscripcion?.fecha_fin || "No definida"}
+                      </strong>{" "}
+                      ({semaforoPago.diasDiferencia > 0 ? `${semaforoPago.diasDiferencia} días restantes` : semaforoPago.diasDiferencia === 0 ? 'Vence hoy' : `${Math.abs(semaforoPago.diasDiferencia)} días de mora`})
                     </span>
                   </div>
-                  <span className="text-[10px] text-[var(--color-text-muted)]">
-                    {currentAthlete.suscripcion?.nombre_plan ? (
-                      <>Plan: <strong className="text-[var(--color-text-main)]">{currentAthlete.suscripcion.nombre_plan}</strong> • </>
-                    ) : (
-                      <span className="italic">Sin plan asignado • </span>
-                    )}
-                    Vence:{" "}
-                    <strong className="text-[var(--color-text-main)]">
-                      {currentAthlete.suscripcion?.fecha_fin || "No definida"}
-                    </strong>{" "}
-                    ({semaforoPago.diasDiferencia > 0 ? `${semaforoPago.diasDiferencia} días restantes` : semaforoPago.diasDiferencia === 0 ? 'Vence hoy' : `${Math.abs(semaforoPago.diasDiferencia)} días de mora`})
+                </div>
+
+                <NeuButton
+                  className="px-3 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1.5 h-8 shadow-neu-flat"
+                  onClick={() => setSubscriptionModalAthlete(currentAthlete)}
+                  title="Gestionar membresía, pagos y planes del atleta"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Suscripción</span>
+                </NeuButton>
+              </div>
+
+              {/* Aviso de bloqueo si semáforo está en Negro */}
+              {semaforoPago.bloqueado && (
+                <div className="p-2.5 rounded-xl bg-slate-950 text-white text-xs flex items-center gap-2.5 border border-red-500/40 shadow-sm">
+                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+                  <span className="flex-1 font-medium text-[11px] leading-snug">
+                    <strong className="text-red-400">Acceso restringido:</strong> El atleta supera los 2 días de mora. Sus rutinas permanecen bloqueadas hasta regularizar su pago.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubscriptionModalAthlete(currentAthlete)}
+                    className="px-2.5 py-1 text-[11px] font-bold bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg shrink-0 transition-colors"
+                  >
+                    Registrar Pago
+                  </button>
+                </div>
+              )}
+            </NeuCard>
+          );
+        })()}
+
+        {/* Control de Acceso a Rutinas Card */}
+        {currentAthlete && (
+          <NeuCard className="flex p-3.5 flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
+                  <Sliders className="w-4 h-4" />
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Acceso</h3>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]">
+                      {currentAthlete.control_acceso?.modo === "solo_hoy"
+                        ? "Solo hoy"
+                        : currentAthlete.control_acceso?.modo === "horario_manual"
+                        ? `Manual: ${currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}`
+                        : currentAthlete.control_acceso?.modo === "franja_horaria"
+                        ? "Por franja horaria"
+                        : "Siempre visible"}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-[var(--color-text-muted)] truncate">
+                    Visibilidad de rutinas para {currentAthlete.nombre}
                   </span>
                 </div>
               </div>
 
               <NeuButton
-                className="px-3 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1.5 h-7 shadow-neu-flat"
-                onClick={() => setSubscriptionModalAthlete(currentAthlete)}
-                title="Gestionar membresía, pagos y planes del atleta"
+                className="px-2.5 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1 h-8 shrink-0"
+                onClick={() => setAccessModalAthlete(currentAthlete)}
               >
-                <CreditCard className="w-3.5 h-3.5" />
-                <span>Gestionar Suscripción</span>
+                <span>Detalles</span>
               </NeuButton>
             </div>
 
-            {/* Aviso de bloqueo si semáforo está en Negro */}
-            {semaforoPago.bloqueado && (
-              <div className="p-2.5 rounded-xl bg-slate-950 text-white text-xs flex items-center gap-2.5 border border-red-500/40 shadow-sm">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                <span className="flex-1 font-medium text-[11px] leading-snug">
-                  <strong className="text-red-400">Acceso restringido:</strong> El atleta supera los 2 días de mora. El acceso a sus rutinas se encuentra bloqueado automáticamente hasta regularizar su pago.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSubscriptionModalAthlete(currentAthlete)}
-                  className="px-2.5 py-1 text-[11px] font-bold bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg shrink-0 transition-colors"
-                >
-                  Registrar Pago
-                </button>
-              </div>
-            )}
-          </NeuCard>
-        );
-      })()}
-
-      {/* Control de Acceso a Rutinas Card */}
-      {currentAthlete && (
-        <NeuCard className="hidden sm:flex p-3.5 flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)]">
-                <Sliders className="w-4 h-4" />
-              </div>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Acceso a Rutinas</h3>
-                  <span className="text-[10px] font-bold px-2 py-0.2 rounded-md bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]">
-                    {currentAthlete.control_acceso?.modo === "solo_hoy"
-                      ? "Solo hoy"
-                      : currentAthlete.control_acceso?.modo === "horario_manual"
-                      ? `Manual: ${currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}`
-                      : currentAthlete.control_acceso?.modo === "franja_horaria"
-                      ? "Por franja horaria"
-                      : "Siempre visible"}
-                  </span>
-                </div>
-                <span className="text-[10px] text-[var(--color-text-muted)]">
-                  Define cuándo {currentAthlete.nombre} puede visualizar y registrar sus ejercicios
-                </span>
-              </div>
-            </div>
-
-            <NeuButton
-              className="px-2.5 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1 h-7"
-              onClick={() => setAccessModalAthlete(currentAthlete)}
-            >
-              <span>Detalles</span>
-            </NeuButton>
-          </div>
-
-          {/* 4 Access Modes Exclusive Selector Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-            {/* 1. Siempre visible */}
-            <button
-              type="button"
-              onClick={() => handleQuickSetMode("siempre_visible")}
-              className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                (currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible"
-                  ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-emerald-500/40 text-emerald-700"
-                  : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold">1. Siempre visible</span>
-                {(currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible" && (
-                  <Check className="w-3 h-3 text-emerald-600 stroke-[3]" />
-                )}
-              </div>
-              <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Acceso total e irrestricto</span>
-            </button>
-
-            {/* 2. Solo hoy */}
-            <button
-              type="button"
-              onClick={() => handleQuickSetMode("solo_hoy")}
-              className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                currentAthlete.control_acceso?.modo === "solo_hoy"
-                  ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-blue-500/40 text-blue-700"
-                  : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold">2. Solo hoy</span>
-                {currentAthlete.control_acceso?.modo === "solo_hoy" && (
-                  <Check className="w-3 h-3 text-blue-600 stroke-[3]" />
-                )}
-              </div>
-              <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Solo fecha actual (00:00-23:59)</span>
-            </button>
-
-            {/* 3. Horario manual */}
-            <div
-              className={`p-2 rounded-xl text-left flex flex-col gap-1 transition-all ${
-                currentAthlete.control_acceso?.modo === "horario_manual"
-                  ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-amber-500/40 text-amber-800"
-                  : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
-            >
-              <div
-                className="flex items-center justify-between cursor-pointer"
-                onClick={() => handleQuickSetMode("horario_manual")}
+            {/* 4 Access Modes Exclusive Selector Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+              {/* 1. Siempre visible */}
+              <button
+                type="button"
+                onClick={() => handleQuickSetMode("siempre_visible")}
+                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
+                  (currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible"
+                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
               >
-                <span className="text-[11px] font-bold">3. Horario manual</span>
-                {currentAthlete.control_acceso?.modo === "horario_manual" && (
-                  <Check className="w-3 h-3 text-amber-600 stroke-[3]" />
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] text-[var(--color-text-muted)]">
-                  {currentAthlete.control_acceso?.manual_activo !== false ? "Habilitado" : "Pausado"}
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleManual();
-                  }}
-                  className={`text-[10px] font-black px-2 py-0.5 rounded-full transition-all ${
-                    currentAthlete.control_acceso?.manual_activo !== false
-                      ? "bg-emerald-500 text-white shadow-sm"
-                      : "bg-red-500 text-white shadow-sm"
-                  }`}
-                >
-                  {currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}
-                </button>
-              </div>
-            </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold">1. Siempre</span>
+                  {(currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible" && (
+                    <Check className="w-3 h-3 text-emerald-500 stroke-[3]" />
+                  )}
+                </div>
+                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Acceso total</span>
+              </button>
 
-            {/* 4. Por franja horaria */}
-            <button
-              type="button"
-              onClick={() => {
-                handleQuickSetMode("franja_horaria");
-                setAccessModalAthlete(currentAthlete);
-              }}
-              className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                currentAthlete.control_acceso?.modo === "franja_horaria"
-                  ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-purple-500/40 text-purple-700"
-                  : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold">4. Franja horaria</span>
-                {currentAthlete.control_acceso?.modo === "franja_horaria" && (
-                  <Check className="w-3 h-3 text-purple-600 stroke-[3]" />
-                )}
+              {/* 2. Solo hoy */}
+              <button
+                type="button"
+                onClick={() => handleQuickSetMode("solo_hoy")}
+                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
+                  currentAthlete.control_acceso?.modo === "solo_hoy"
+                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-blue-500/40 text-blue-600 dark:text-blue-400"
+                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold">2. Solo hoy</span>
+                  {currentAthlete.control_acceso?.modo === "solo_hoy" && (
+                    <Check className="w-3 h-3 text-blue-500 stroke-[3]" />
+                  )}
+                </div>
+                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Solo fecha actual</span>
+              </button>
+
+              {/* 3. Horario manual */}
+              <div
+                className={`p-2 rounded-xl text-left flex flex-col gap-1 transition-all ${
+                  currentAthlete.control_acceso?.modo === "horario_manual"
+                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-amber-500/40 text-amber-600 dark:text-amber-400"
+                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
+              >
+                <div
+                  className="flex items-center justify-between cursor-pointer"
+                  onClick={() => handleQuickSetMode("horario_manual")}
+                >
+                  <span className="text-[11px] font-bold">3. Manual</span>
+                  {currentAthlete.control_acceso?.modo === "horario_manual" && (
+                    <Check className="w-3 h-3 text-amber-500 stroke-[3]" />
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] text-[var(--color-text-muted)]">
+                    {currentAthlete.control_acceso?.manual_activo !== false ? "Activo" : "Pausado"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleManual();
+                    }}
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full transition-all ${
+                      currentAthlete.control_acceso?.manual_activo !== false
+                        ? "bg-emerald-500 text-white shadow-sm"
+                        : "bg-red-500 text-white shadow-sm"
+                    }`}
+                  >
+                    {currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}
+                  </button>
+                </div>
               </div>
-              <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Días y horas permitidas</span>
-            </button>
-          </div>
-        </NeuCard>
-      )}
+
+              {/* 4. Por franja horaria */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleQuickSetMode("franja_horaria");
+                  setAccessModalAthlete(currentAthlete);
+                }}
+                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
+                  currentAthlete.control_acceso?.modo === "franja_horaria"
+                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-purple-500/40 text-purple-600 dark:text-purple-400"
+                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold">4. Franja</span>
+                  {currentAthlete.control_acceso?.modo === "franja_horaria" && (
+                    <Check className="w-3 h-3 text-purple-500 stroke-[3]" />
+                  )}
+                </div>
+                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Días y horas</span>
+              </button>
+            </div>
+          </NeuCard>
+        )}
+      </div>
 
       {/* View Mode Switcher: Rutinas vs Vista "Tu Progreso" */}
       <div className="flex bg-[var(--color-bg-base)] p-1 rounded-2xl shadow-neu-pressed">
@@ -2438,7 +2619,7 @@ function RoutineManager({
               onClick={() => setSelectedDayFilter("todos")}
               className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all ${
                 selectedDayFilter === "todos"
-                  ? "bg-[var(--color-accent-blue)] text-white shadow-sm"
+                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                   : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
               }`}
             >
@@ -2482,12 +2663,12 @@ function RoutineManager({
               >
                 <span className="text-xs font-bold leading-tight">{dayName}</span>
                 {isToday && (
-                  <span className="text-[8px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-white px-1.5 py-0.2 rounded-full shadow-sm">
+                  <span className="text-[8px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] px-1.5 py-0.2 rounded-full shadow-sm">
                     Hoy
                   </span>
                 )}
                 <span
-                  className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+                  className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold tabular-nums ${
                     isSelected
                       ? "bg-[var(--color-accent-blue)]/15 text-[var(--color-accent-blue)]"
                       : isRest
@@ -2504,9 +2685,9 @@ function RoutineManager({
       </div>
 
       {/* List of Routines for Athlete */}
-      <div className="flex flex-col gap-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {activeAthleteRoutines.length === 0 && !showRestDays ? (
-          <NeuCard inset className="p-6 text-center text-[var(--color-text-muted)] text-xs flex flex-col items-center gap-3">
+          <NeuCard inset className="lg:col-span-2 p-6 text-center text-[var(--color-text-muted)] text-xs flex flex-col items-center gap-3">
             <ClipboardList className="w-10 h-10 text-[var(--color-text-muted)]/40" />
             <div>
               <p className="font-bold text-[var(--color-text-main)] text-sm">Esta atleta aún no tiene rutinas asignadas</p>
@@ -2587,7 +2768,7 @@ function RoutineManager({
                           {diaObj?.label || `Día ${rutina.dia_semana}`}
                         </span>
                         {isToday && (
-                          <span className="text-[8px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-white px-1.5 py-0.2 rounded-full shadow-sm">
+                          <span className="text-[8px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] px-1.5 py-0.2 rounded-full shadow-sm">
                             Hoy
                           </span>
                         )}
@@ -2611,10 +2792,7 @@ function RoutineManager({
                       <NeuButton
                         variant="circle"
                         className="w-8 h-8 shadow-neu-flat text-[var(--color-accent-green)] !p-0 flex items-center justify-center"
-                        onClick={() => {
-                          setQuickAddTargetRoutineId(rutina.id);
-                          setExercisePickerOpen(true);
-                        }}
+                        onClick={() => openExercisePicker(rutina.id)}
                         title="Añadir ejercicio a esta rutina"
                       >
                         <Plus className="w-4 h-4" />
@@ -2671,10 +2849,7 @@ function RoutineManager({
                     <div className="flex justify-between items-center py-2 px-3 rounded-lg bg-[var(--color-bg-base)] shadow-neu-pressed">
                       <span className="text-xs text-[var(--color-text-muted)] italic">Sin ejercicios en esta sesión</span>
                       <button
-                        onClick={() => {
-                          setQuickAddTargetRoutineId(rutina.id);
-                          setExercisePickerOpen(true);
-                        }}
+                        onClick={() => openExercisePicker(rutina.id)}
                         className="text-xs font-bold text-[var(--color-accent-blue)] flex items-center gap-1"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -2798,6 +2973,7 @@ function RoutineManager({
                       series: Number(e.target.value),
                     })
                   }
+                  className="tabular-nums font-bold"
                   required
                 />
                 <NeuInput
@@ -2810,6 +2986,7 @@ function RoutineManager({
                     })
                   }
                   placeholder="ej. 10-12"
+                  className="tabular-nums font-bold"
                   required
                 />
                 <NeuInput
@@ -2823,6 +3000,7 @@ function RoutineManager({
                     })
                   }
                   placeholder="90"
+                  className="tabular-nums"
                 />
                 <NeuInput
                   label="RPE / Intensidad (1-10)"
@@ -2835,7 +3013,46 @@ function RoutineManager({
                     })
                   }
                   placeholder="8"
+                  className="tabular-nums"
                 />
+              </div>
+
+              {/* Quick Presets for Rest & RPE */}
+              <div className="flex flex-col gap-2 p-2.5 rounded-2xl bg-[var(--color-surface-inset)]">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold text-[var(--color-text-muted)] w-16 shrink-0">Descanso:</span>
+                  {[45, 60, 90, 120].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => setEditingExerciseParam({ ...editingExerciseParam, descanso: sec })}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold tabular-nums transition-all ${
+                        Number(editingExerciseParam.descanso) === sec
+                          ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
+                          : "bg-[var(--color-surface-card)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] shadow-neu-flat"
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-bold text-[var(--color-text-muted)] w-16 shrink-0">RPE:</span>
+                  {[6, 7, 8, 9, 10].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setEditingExerciseParam({ ...editingExerciseParam, rpe: val })}
+                      className={`w-7 h-7 rounded-xl text-[11px] font-bold tabular-nums transition-all flex items-center justify-center ${
+                        Number(editingExerciseParam.rpe) === val
+                          ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
+                          : "bg-[var(--color-surface-card)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] shadow-neu-flat"
+                      }`}
+                    >
+                      {val}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <NeuInput
@@ -2996,7 +3213,7 @@ function RoutineManager({
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-xs text-[var(--color-text-main)]">{dia.label}</span>
                         {isToday && (
-                          <span className="text-[8px] font-black uppercase bg-[var(--color-accent-blue)] text-white px-1.5 py-0.2 rounded-full">
+                          <span className="text-[8px] font-black uppercase bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] px-1.5 py-0.2 rounded-full">
                             Hoy
                           </span>
                         )}
@@ -3122,96 +3339,159 @@ function RoutineManager({
     </div>
   );
 
-  // Helper render for Exercise Picker Modal
+  // Helper render for Multi-Select Exercise Picker Modal
   function renderExercisePickerModal() {
+    const targetDay = quickAddTargetRoutineId
+      ? rutinas.find((r) => r.id === quickAddTargetRoutineId)?.dia_semana ?? 1
+      : formDiaSemana;
+
     return (
       <AnimatePresence>
         {exercisePickerOpen && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className="fixed inset-0 z-50 bg-[var(--color-bg-base)]/95 backdrop-blur-sm flex flex-col p-4 max-w-md mx-auto"
+            exit={{ opacity: 0, scale: 0.96 }}
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4"
           >
-            <div className="flex justify-between items-center mb-3">
-              <div>
-                <h3 className="font-bold text-base text-[var(--color-text-main)]">Seleccionar Ejercicio</h3>
-                <span className="text-[10px] text-[var(--color-text-muted)]">
-                  {quickAddTargetRoutineId ? "Añadir a sesión activa" : "Añadir a la rutina en edición"}
-                </span>
+            <div className="bg-[var(--color-bg-base)] w-full h-full sm:h-[85vh] sm:max-w-xl sm:rounded-3xl border border-[var(--color-border-subtle)] shadow-2xl flex flex-col p-4 overflow-hidden">
+              <div className="flex justify-between items-center mb-3 shrink-0">
+                <div>
+                  <h3 className="font-bold text-base text-[var(--color-text-main)]">Seleccionar Ejercicios</h3>
+                  <span className="text-[11px] text-[var(--color-text-muted)]">
+                    {quickAddTargetRoutineId ? "Marca varios para añadir a la sesión" : "Marca varios para añadir al formulario"}
+                  </span>
+                </div>
+                <NeuButton
+                  variant="circle"
+                  className="w-8 h-8 shadow-neu-flat"
+                  onClick={() => {
+                    setExercisePickerOpen(false);
+                    setQuickAddTargetRoutineId(null);
+                    setSelectedPickerExerciseIds([]);
+                  }}
+                >
+                  <X className="w-4 h-4 text-[var(--color-text-muted)]" />
+                </NeuButton>
               </div>
-              <NeuButton
-                variant="circle"
-                className="w-8 h-8 shadow-neu-flat"
-                onClick={() => {
-                  setExercisePickerOpen(false);
-                  setQuickAddTargetRoutineId(null);
-                }}
-              >
-                <ArrowLeft className="w-4 h-4 text-[var(--color-text-muted)]" />
-              </NeuButton>
-            </div>
 
-            <NeuInput
-              placeholder="Buscar por ejercicio o grupo..."
-              value={exerciseSearch}
-              onChange={(e) => setExerciseSearch(e.target.value)}
-              className="mb-2"
-            />
+              <NeuInput
+                placeholder="Buscar por ejercicio o grupo..."
+                value={exerciseSearch}
+                onChange={(e) => setExerciseSearch(e.target.value)}
+                className="mb-2 shrink-0"
+              />
 
-            {/* Muscle group filter pills */}
-            <div className="flex gap-1.5 overflow-x-auto pb-2 mb-1 scrollbar-none">
-              <button
-                onClick={() => setSelectedMuscleFilter("todos")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                  selectedMuscleFilter === "todos"
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-accent-blue)]"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
-                }`}
-              >
-                Todos
-              </button>
-              {muscleGroups.map((group) => (
+              {/* Muscle group filter pills */}
+              <div className="flex gap-1.5 overflow-x-auto pb-2 mb-1 scrollbar-none shrink-0">
                 <button
-                  key={group}
-                  onClick={() => setSelectedMuscleFilter(group)}
+                  type="button"
+                  onClick={() => setSelectedMuscleFilter("todos")}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
-                    selectedMuscleFilter === group
-                      ? "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-accent-blue)]"
+                    selectedMuscleFilter === "todos"
+                      ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
                       : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
                   }`}
                 >
-                  {group}
+                  Todos
                 </button>
-              ))}
-            </div>
-
-            {/* Exercises List */}
-            <div className="flex-1 overflow-y-auto flex flex-col gap-2 pb-6">
-              {filteredEjercicios.map((ej) => (
-                <NeuCard
-                  key={ej.id}
-                  className="p-3 flex justify-between items-center cursor-pointer active:shadow-neu-pressed"
-                  onClick={() => handleAddExerciseToRoutine(ej)}
-                >
-                  <div className="flex flex-col">
-                    <span className="font-bold text-xs text-[var(--color-text-main)]">{ej.nombre}</span>
-                    <span className="text-[10px] text-[var(--color-text-muted)]">{ej.grupo_muscular}</span>
-                  </div>
-                  <NeuButton
-                    variant="circle"
-                    className="w-7 h-7 shadow-neu-flat text-[var(--color-accent-blue)] !p-0 flex items-center justify-center shrink-0"
+                {muscleGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group}
+                    onClick={() => setSelectedMuscleFilter(group)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all ${
+                      selectedMuscleFilter === group
+                        ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm"
+                        : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
+                    }`}
                   >
-                    <Plus className="w-4 h-4" />
-                  </NeuButton>
-                </NeuCard>
-              ))}
+                    {group}
+                  </button>
+                ))}
+              </div>
 
-              {filteredEjercicios.length === 0 && (
-                <div className="text-center text-[var(--color-text-muted)] py-8 text-xs">
-                  No se encontraron ejercicios con ese criterio.
+              {/* Exercises Multi-Select List */}
+              <div className="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pb-4 content-start pr-0.5">
+                {filteredEjercicios.map((ej) => {
+                  const isChecked = selectedPickerExerciseIds.includes(ej.id);
+                  const dupCheck = checkExerciseDuplicateOnDay(ej.id, targetDay, quickAddTargetRoutineId || editingRoutineId);
+                  return (
+                    <NeuCard
+                      key={ej.id}
+                      className={`p-3 flex justify-between items-center gap-2 cursor-pointer transition-all ${
+                        dupCheck.isDuplicate
+                          ? "opacity-55"
+                          : isChecked
+                          ? "ring-2 ring-[var(--color-accent-blue)] bg-[var(--color-surface-inset)]"
+                          : "hover:shadow-neu-pressed"
+                      }`}
+                      onClick={() => togglePickerExercise(ej)}
+                    >
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-bold text-xs text-[var(--color-text-main)] truncate">{ej.nombre}</span>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span className="text-[10px] text-[var(--color-text-muted)] truncate">{ej.grupo_muscular}</span>
+                          {dupCheck.isDuplicate && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 shrink-0">
+                              Ya en este día
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all border ${
+                          isChecked
+                            ? "bg-[var(--color-accent-blue)] border-[var(--color-accent-blue)] text-[var(--color-accent-contrast)]"
+                            : "bg-[var(--color-surface-inset)] border-[var(--color-border-subtle)] text-transparent"
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      </div>
+                    </NeuCard>
+                  );
+                })}
+
+                {filteredEjercicios.length === 0 && (
+                  <div className="sm:col-span-2 text-center text-[var(--color-text-muted)] py-8 text-xs">
+                    No se encontraron ejercicios con ese criterio.
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Multi-Select Footer */}
+              <div className="pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={selectedPickerExerciseIds.length === 0}
+                  onClick={() => setSelectedPickerExerciseIds([])}
+                  className="text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] disabled:opacity-40"
+                >
+                  Limpiar selección
+                </button>
+                <div className="flex items-center gap-2">
+                  <NeuButton
+                    type="button"
+                    className="px-3.5 h-10 text-xs font-semibold text-[var(--color-text-muted)]"
+                    onClick={() => {
+                      setExercisePickerOpen(false);
+                      setQuickAddTargetRoutineId(null);
+                      setSelectedPickerExerciseIds([]);
+                    }}
+                  >
+                    Cancelar
+                  </NeuButton>
+                  <button
+                    type="button"
+                    disabled={selectedPickerExerciseIds.length === 0 || isSyncing}
+                    onClick={handleConfirmMultiAddExercises}
+                    className="px-4 h-10 rounded-2xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] font-bold text-xs flex items-center gap-1.5 shadow-sm hover:opacity-90 disabled:opacity-45 transition-all"
+                  >
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                    <span className="tabular-nums">Añadir ({selectedPickerExerciseIds.length})</span>
+                  </button>
                 </div>
-              )}
+              </div>
             </div>
           </motion.div>
         )}
@@ -3256,7 +3536,10 @@ function ExercisesLibrary() {
   };
 
   const handleSave = async () => {
-    if (!nombre || !grupo) return;
+    if (!nombre || !grupo) {
+      showToast("Completa el nombre y el grupo muscular", "warning");
+      return;
+    }
     if (isEditing === "new") {
       await addEjercicio({
         id: `e_${Date.now()}`,
@@ -3264,6 +3547,7 @@ function ExercisesLibrary() {
         grupo_muscular: grupo,
         instrucciones: instrucciones || undefined,
       });
+      showToast("Ejercicio añadido a la biblioteca", "success");
     } else if (isEditing) {
       await updateEjercicio({
         id: isEditing,
@@ -3271,15 +3555,23 @@ function ExercisesLibrary() {
         grupo_muscular: grupo,
         instrucciones: instrucciones || undefined,
       });
+      showToast("Ejercicio actualizado", "success");
     }
     setIsEditing(null);
   };
 
   const handleDelete = async () => {
     if (isEditing && isEditing !== "new") {
-      if (window.confirm("¿Eliminar este ejercicio de la biblioteca global?")) {
+      const confirmed = await requestConfirm({
+        title: "Eliminar ejercicio",
+        message: "¿Eliminar este ejercicio de la biblioteca global?",
+        confirmText: "Sí, eliminar",
+        variant: "danger",
+      });
+      if (confirmed) {
         await deleteEjercicio(isEditing);
         setIsEditing(null);
+        showToast("Ejercicio eliminado de la biblioteca", "info");
       }
     }
   };
@@ -3358,16 +3650,16 @@ function ExercisesLibrary() {
         className="mb-1"
       />
 
-      <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-10">
         {filtered.map((ej) => (
           <NeuCard
             key={ej.id}
             className="flex justify-between items-center py-3 px-4 cursor-pointer active:shadow-neu-pressed"
             onClick={() => handleEdit(ej.id)}
           >
-            <div className="flex flex-col">
-              <span className="font-bold text-[var(--color-text-main)] text-sm">{ej.nombre}</span>
-              <span className="text-[10px] text-[var(--color-text-muted)]">{ej.grupo_muscular}</span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-bold text-[var(--color-text-main)] text-sm truncate">{ej.nombre}</span>
+              <span className="text-[10px] text-[var(--color-text-muted)] truncate">{ej.grupo_muscular}</span>
             </div>
             <NeuButton
               variant="circle"
@@ -3378,7 +3670,7 @@ function ExercisesLibrary() {
           </NeuCard>
         ))}
         {filtered.length === 0 && (
-          <p className="text-center text-[var(--color-text-muted)] my-4 text-sm">No se encontraron ejercicios.</p>
+          <p className="md:col-span-2 text-center text-[var(--color-text-muted)] my-4 text-sm">No se encontraron ejercicios.</p>
         )}
       </div>
     </div>
@@ -3406,9 +3698,9 @@ function CheckinsDashboard() {
         <span className="text-xs text-[var(--color-text-muted)]">Control de fechas de chequeo y avances físicos</span>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
         {athletes.length === 0 ? (
-          <NeuCard className="p-6 text-center text-[var(--color-text-muted)] text-sm">
+          <NeuCard className="md:col-span-2 p-6 text-center text-[var(--color-text-muted)] text-sm">
             No tienes atletas asignados o creados actualmente.
           </NeuCard>
         ) : (

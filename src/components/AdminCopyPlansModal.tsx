@@ -4,6 +4,7 @@ import { NeuCard } from "@/components/ui/NeuCard";
 import { Copy, X, Check, ArrowRight, Layers, AlertCircle, Sparkles } from "lucide-react";
 import { formatPEN, isPlanOfTrainer } from "@/utils/subscriptionUtils";
 import { motion, AnimatePresence } from "motion/react";
+import { showToast } from "@/components/ui/FeedbackOverlay";
 
 interface AdminCopyPlansModalProps {
   isOpen: boolean;
@@ -64,7 +65,7 @@ export function AdminCopyPlansModal({
   const handleExecuteCopy = async () => {
     if (!sourceTrainerId || !targetTrainerId || selectedPlanIds.length === 0) return;
     if (sourceTrainerId === targetTrainerId) {
-      alert("El entrenador origen y destino no pueden ser el mismo.");
+      showToast("El entrenador origen y destino no pueden ser el mismo.", "warning");
       return;
     }
 
@@ -80,13 +81,14 @@ export function AdminCopyPlansModal({
           targetTrainer?.nombre || "el entrenador seleccionado"
         }!`
       );
+      showToast(`${plansToCopy.length} plan(es) copiados exitosamente`, "success");
       setTimeout(() => {
         setSuccessMessage(null);
         onClose();
       }, 1500);
     } catch (err) {
       console.error("Error al copiar planes:", err);
-      alert("Ocurrió un error al copiar los planes. Intenta nuevamente.");
+      showToast("Ocurrió un error al copiar los planes. Intenta nuevamente.", "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -234,7 +236,7 @@ export function AdminCopyPlansModal({
                             <div
                               className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold border transition-colors shrink-0 ${
                                 isSelected
-                                  ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)]"
+                                  ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)]"
                                   : "border-[var(--color-text-muted)]/30 bg-[var(--color-bg-base)]"
                               }`}
                             >
@@ -289,7 +291,7 @@ export function AdminCopyPlansModal({
               type="button"
               disabled={isSubmitting || selectedPlanIds.length === 0 || !targetTrainerId}
               onClick={handleExecuteCopy}
-              className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] hover:opacity-90 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
+              className="px-5 py-2 rounded-xl bg-[var(--color-accent-blue)] hover:opacity-90 disabled:opacity-50 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{isSubmitting ? "Copiando..." : `Copiar ${selectedPlanIds.length} Plan(es)`}</span>

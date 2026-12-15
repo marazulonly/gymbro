@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { GymBroWordmarkLogo } from '../components/GymBroWordmarkLogo';
 import { MuscleIcon } from '../components/ui/MuscleIcon';
+import { showToast } from '../components/ui/FeedbackOverlay';
 
 export function CouchLandingView() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -407,7 +408,7 @@ export function CouchLandingView() {
 
               {/* Fast interactive click tracker action */}
               <button 
-                onClick={() => alert('¡Simulación de Registro! El atleta puede completar su entrenamiento instantáneamente.')}
+                onClick={() => showToast('¡Simulación de Registro! El atleta puede completar y guardar su entrenamiento al instante.', 'info')}
                 className="w-full py-2.5 bg-gradient-to-r from-[#DC2626] to-[#A30810] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all hover:scale-105 active:scale-95 flex items-center justify-center gap-1 cursor-pointer shadow-[0_4px_12px_rgba(220,38,38,0.25)]"
               >
                 <Activity className="w-3.5 h-3.5 animate-pulse" />

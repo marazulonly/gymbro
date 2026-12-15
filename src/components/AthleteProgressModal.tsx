@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { optimizeImageTo72Dpi } from "@/utils/imageOptimizer";
+import { showToast } from "./ui/FeedbackOverlay";
 
 interface Props {
   isOpen: boolean;
@@ -91,25 +92,25 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
         setFotoUrl(existingFicha.foto_url || null);
         setFotoNombre(existingFicha.foto_nombre || null);
       } else {
-        // Defaults
+        // Defaults limpios (sin datos ficticios pre-cargados)
         const today = new Date().toISOString().split("T")[0];
         const nextCheck = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
         setFechaInicio(today);
         setFechaChequeo(nextCheck);
-        setPesoKg("62.5");
-        setAlturaCm("165");
-        setGrasaPorcentaje("22.5");
-        setMusculoPorcentaje("31.0");
-        setPechoCm("88");
-        setCinturaCm("68");
-        setCaderaCm("96");
-        setBrazoCm("28");
-        setMusloCm("54");
-        setPantorrillaCm("34");
-        setObjetivo("Pérdida de grasa y tonificación");
+        setPesoKg("");
+        setAlturaCm("");
+        setGrasaPorcentaje("");
+        setMusculoPorcentaje("");
+        setPechoCm("");
+        setCinturaCm("");
+        setCaderaCm("");
+        setBrazoCm("");
+        setMusloCm("");
+        setPantorrillaCm("");
+        setObjetivo("");
         setNivel("Intermedio");
-        setAdherencia("95");
-        setNotas("Excelente progreso en técnica y constancia. Seguir progresión de cargas en tren inferior.");
+        setAdherencia("");
+        setNotas("");
         setFotoUrl(null);
         setFotoNombre(null);
       }
@@ -128,9 +129,10 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
       const result = await optimizeImageTo72Dpi(file, 1200, 0.82);
       setFotoUrl(result.dataUrl);
       setFotoNombre(file.name);
+      showToast("Foto optimizada y lista para guardar", "success");
     } catch (error) {
       console.error("Error optimizando imagen a 72 DPI:", error);
-      alert("No se pudo procesar la imagen. Intenta con otra imagen.");
+      showToast("No se pudo procesar la imagen. Intenta con otra imagen.", "error");
     } finally {
       setIsProcessingFoto(false);
       e.target.value = "";
@@ -189,17 +191,24 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
       fecha_actualizacion: new Date().toISOString().split("T")[0],
     };
 
-    if (existingFicha) {
-      await updateFichaProgreso(payload);
-    } else {
-      await addFichaProgreso(payload);
-    }
+    try {
+      if (existingFicha) {
+        await updateFichaProgreso(payload);
+        showToast("Ficha de progreso actualizada", "success");
+      } else {
+        await addFichaProgreso(payload);
+        showToast("Ficha inicial creada", "success");
+      }
 
-    setSavedSuccess(true);
-    setTimeout(() => {
-      setSavedSuccess(false);
-      onClose();
-    }, 1200);
+      setSavedSuccess(true);
+      setTimeout(() => {
+        setSavedSuccess(false);
+        onClose();
+      }, 1000);
+    } catch (err) {
+      console.error("Error guardando ficha:", err);
+      showToast("No se pudo guardar la ficha. Intenta nuevamente.", "error");
+    }
   };
 
   const athleteRoutines = athlete ? rutinas.filter((r) => isAthleteRoutine(r, athlete)) : [];
@@ -234,7 +243,7 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
           initial={{ opacity: 0, y: 50 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 50 }}
-          className="fixed inset-0 z-50 bg-[var(--color-bg-base)] flex flex-col p-4 overflow-y-auto max-w-md mx-auto"
+          className="fixed inset-0 z-50 bg-[var(--color-bg-base)] flex flex-col p-4 overflow-y-auto max-w-md sm:max-w-lg mx-auto"
         >
           {/* Header */}
           <div className="flex justify-between items-center mb-3">

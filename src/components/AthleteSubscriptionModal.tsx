@@ -33,6 +33,7 @@ import {
 } from "@/utils/subscriptionUtils";
 import { NeuButton } from "@/components/ui/NeuButton";
 import { NeuCard } from "@/components/ui/NeuCard";
+import { showToast, requestConfirm } from "@/components/ui/FeedbackOverlay";
 
 interface AthleteSubscriptionModalProps {
   athlete: Usuario | null;
@@ -242,9 +243,11 @@ export function AthleteSubscriptionModal({
       };
       await updateUsuarioSuscripcion(activeAthlete.id, subData);
       setSaveSuccessMessage("Suscripción y fechas actualizadas correctamente.");
+      showToast("Suscripción actualizada correctamente", "success");
       setTimeout(() => setSaveSuccessMessage(null), 3000);
     } catch (err) {
       console.error("Error saving subscription:", err);
+      showToast("No se pudo actualizar la suscripción", "error");
     } finally {
       setIsSavingSub(false);
     }
@@ -268,7 +271,10 @@ export function AthleteSubscriptionModal({
     e.preventDefault();
     if (!activeAthlete) return;
     const numMonto = Number(paymentMonto);
-    if (!paymentMonto || isNaN(numMonto) || numMonto <= 0) return;
+    if (!paymentMonto || isNaN(numMonto) || numMonto <= 0) {
+      showToast("Ingresa un monto válido mayor a 0", "warning");
+      return;
+    }
 
     setIsSavingPayment(true);
     try {
@@ -318,6 +324,7 @@ export function AthleteSubscriptionModal({
         setFechaFin(paymentProjectedEnd);
       }
 
+      showToast(editingPaymentId ? "Pago actualizado" : "Pago registrado correctamente", "success");
       handleCancelPaymentForm();
 
       if (onPaymentSuccess) {
@@ -327,6 +334,7 @@ export function AthleteSubscriptionModal({
       }
     } catch (err) {
       console.error("Error saving payment:", err);
+      showToast("Error al guardar el pago", "error");
     } finally {
       setIsSavingPayment(false);
     }
@@ -335,11 +343,18 @@ export function AthleteSubscriptionModal({
   // Delete payment
   const handleDeletePayment = async (paymentId: string) => {
     if (!activeAthlete) return;
-    if (!confirm("¿Deseas eliminar este registro de pago?")) return;
+    const confirmed = await requestConfirm({
+      title: "Eliminar registro de pago",
+      message: "¿Deseas eliminar este registro de pago? Esta acción no se puede deshacer.",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     if (editingPaymentId === paymentId) {
       handleCancelPaymentForm();
     }
     await eliminarPagoSuscripcion(activeAthlete.id, paymentId);
+    showToast("Pago eliminado del historial", "info");
   };
 
   // Plan catalog editing handlers
@@ -363,6 +378,7 @@ export function AthleteSubscriptionModal({
       activo: true,
     });
     setEditingPlanId(null);
+    showToast("Plan actualizado", "success");
   };
 
   const handleCreateNewPlan = async () => {
@@ -379,16 +395,30 @@ export function AthleteSubscriptionModal({
     });
     setIsCreatingNewPlan(false);
     setEditingPlanId(null);
+    showToast("Nuevo plan creado", "success");
   };
 
   const handleDeletePlan = async (planId: string) => {
-    if (!confirm("¿Deseas eliminar este plan del catálogo?")) return;
+    const confirmed = await requestConfirm({
+      title: "Eliminar plan del catálogo",
+      message: "¿Deseas eliminar este plan del catálogo?",
+      confirmText: "Sí, eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await deletePlanSuscripcion(planId);
+    showToast("Plan eliminado del catálogo", "info");
   };
 
   const handleResetDefaultPlans = async () => {
-    if (!confirm("¿Restablecer los 5 planes predeterminados (1 mes, 3 meses, 6 meses, Anual, Minero)?")) return;
+    const confirmed = await requestConfirm({
+      title: "Restablecer planes predeterminados",
+      message: "¿Restablecer los 5 planes predeterminados (1 mes, 3 meses, 6 meses, Anual, Minero)?",
+      confirmText: "Restablecer",
+    });
+    if (!confirmed) return;
     await resetPlanesSuscripcionDefaults();
+    showToast("Planes predeterminados restablecidos", "success");
   };
 
   if (!isOpen || !athlete) return null;
@@ -492,7 +522,7 @@ export function AthleteSubscriptionModal({
                 {initialOpenPaymentForm && (
                   <div className="p-3 sm:p-3.5 rounded-2xl bg-[var(--color-accent-blue)]/10 border border-[var(--color-accent-blue)]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in duration-200">
                     <div className="hidden sm:flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-[var(--color-accent-blue)] text-white shrink-0 shadow-sm">
+                      <div className="p-2 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shrink-0 shadow-sm">
                         <Sparkles className="w-4 h-4" />
                       </div>
                       <div>
@@ -570,7 +600,7 @@ export function AthleteSubscriptionModal({
                           setShowAddPayment(true);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-full text-xs font-bold bg-[var(--color-accent-blue)] text-white flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+                      className="px-3 py-1.5 rounded-full text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] flex items-center gap-1 shadow-sm active:scale-95 transition-all"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>{showAddPayment ? "Ocultar Formulario" : "Registrar Pago"}</span>
@@ -635,7 +665,7 @@ export function AthleteSubscriptionModal({
                                 }}
                                 className={`px-2.5 py-1.5 text-xs rounded-xl font-bold border transition-all ${
                                   isSelected
-                                    ? "bg-[var(--color-accent-blue)] text-white border-[var(--color-accent-blue)] shadow-sm"
+                                    ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] border-[var(--color-accent-blue)] shadow-sm"
                                     : "bg-[var(--color-bg-base)] text-[var(--color-text-main)] border-[var(--color-text-muted)]/20 hover:border-[var(--color-accent-blue)]/50"
                                 }`}
                               >
@@ -806,7 +836,7 @@ export function AthleteSubscriptionModal({
                         <button
                           type="submit"
                           disabled={isSavingPayment}
-                          className="px-4 py-1.5 text-xs font-bold bg-[var(--color-accent-blue)] text-white rounded-xl shadow-sm active:scale-95 transition-all"
+                          className="px-4 py-1.5 text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] rounded-xl shadow-sm active:scale-95 transition-all"
                         >
                           {isSavingPayment
                             ? "Guardando..."
@@ -954,7 +984,7 @@ export function AthleteSubscriptionModal({
                         setEditPlanPrecio(200);
                         setEditPlanDesc("");
                       }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--color-accent-blue)] text-white flex items-center gap-1 shadow-sm active:scale-95 transition-all"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] flex items-center gap-1 shadow-sm active:scale-95 transition-all"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Crear Plan</span>
@@ -1056,7 +1086,7 @@ export function AthleteSubscriptionModal({
                       <button
                         type="button"
                         onClick={isCreatingNewPlan ? handleCreateNewPlan : handleSaveEditedPlan}
-                        className="px-4 py-1.5 text-xs font-bold bg-[var(--color-accent-blue)] text-white rounded-xl shadow-sm active:scale-95 transition-all"
+                        className="px-4 py-1.5 text-xs font-bold bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] rounded-xl shadow-sm active:scale-95 transition-all"
                       >
                         {isCreatingNewPlan ? "Guardar Nuevo Plan" : "Guardar Cambios del Plan"}
                       </button>
@@ -1256,7 +1286,7 @@ export function AthleteSubscriptionModal({
                   <button
                     type="button"
                     onClick={() => setActiveTab("suscripcion")}
-                    className="px-4 py-2 rounded-xl bg-[var(--color-accent-blue)] text-white text-xs font-bold shadow-sm"
+                    className="px-4 py-2 rounded-xl bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] text-xs font-bold shadow-sm"
                   >
                     Volver a Suscripción y Pagos
                   </button>

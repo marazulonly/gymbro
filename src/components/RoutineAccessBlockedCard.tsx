@@ -54,7 +54,7 @@ export function RoutineAccessBlockedCard({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
+              className="w-full py-3 px-4 rounded-2xl bg-[var(--color-accent-blue)] hover:opacity-90 text-[var(--color-accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
             >
               <MessageCircle className="w-4 h-4 fill-current" />
               <span>Contactar a {status.trainerName}</span>

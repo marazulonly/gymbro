@@ -1,17 +1,29 @@
 import { useState, useEffect } from "react";
 import { NeuCard } from "@/components/ui/NeuCard";
-import { Timer, Calendar, FileText, Clock, AlertTriangle } from "lucide-react";
+import { Timer, Calendar, FileText, MessageCircle } from "lucide-react";
 
 interface EvaluationCountdownCardProps {
   fechaChequeo?: string;
   fechaInicio?: string;
   uiStyle?: string;
+  trainerName?: string;
+  trainerWhatsapp?: string;
+}
+
+function buildWhatsappUrl(rawPhone?: string, trainerName?: string): string | null {
+  if (!rawPhone) return null;
+  const digits = rawPhone.replace(/\D/g, "");
+  if (!digits) return null;
+  const fullNumber = digits.length === 9 ? `51${digits}` : digits;
+  const msg = `Hola${trainerName ? ` ${trainerName}` : ""}, te escribo desde GymBro para coordinar el registro de mi Ficha Inicial.`;
+  return `https://wa.me/${fullNumber}?text=${encodeURIComponent(msg)}`;
 }
 
 export function EvaluationCountdownCard({
   fechaChequeo,
   fechaInicio,
-  uiStyle,
+  trainerName,
+  trainerWhatsapp,
 }: EvaluationCountdownCardProps) {
   const [now, setNow] = useState(new Date());
 
@@ -23,6 +35,7 @@ export function EvaluationCountdownCard({
   }, []);
 
   if (!fechaChequeo) {
+    const waUrl = buildWhatsappUrl(trainerWhatsapp, trainerName);
     return (
       <div className="flex flex-col gap-2 mt-1">
         <div className="flex items-center gap-2 ml-1">
@@ -31,18 +44,31 @@ export function EvaluationCountdownCard({
             Próxima Evaluación Física
           </h4>
         </div>
-        <NeuCard className="p-4 sm:p-5 flex items-start gap-3 bg-amber-500/5 border border-amber-500/20 shadow-neu-flat">
-          <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-neu-flat">
-            <FileText className="w-5 h-5" />
+        <NeuCard className="p-4 sm:p-5 flex flex-col gap-3 bg-amber-500/5 border border-amber-500/20 shadow-neu-flat">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-neu-flat">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-amber-700 dark:text-amber-400 block mb-0.5">
+                Ficha Inicial Pendiente
+              </span>
+              <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+                Tu entrenador{trainerName ? ` (${trainerName})` : ""} debe crear tu <strong>Ficha Inicial</strong> antes de iniciar el entrenamiento para registrar tus medidas de referencia.
+              </p>
+            </div>
           </div>
-          <div>
-            <span className="text-xs font-bold text-amber-700 dark:text-amber-400 block mb-0.5">
-              Ficha Inicial Pendiente
-            </span>
-            <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
-              Tu entrenador debe crear tu <strong>Ficha Inicial</strong> antes de iniciar el entrenamiento para registrar tus medidas de referencia y programar la fecha de tu próxima evaluación.
-            </p>
-          </div>
+          {waUrl && (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-10 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all"
+            >
+              <MessageCircle className="w-4 h-4 fill-current" />
+              <span>Solicitar Ficha Inicial por WhatsApp</span>
+            </a>
+          )}
         </NeuCard>
       </div>
     );
@@ -81,7 +107,7 @@ export function EvaluationCountdownCard({
           </h4>
         </div>
         {!isPast && !isToday && (
-          <span className="text-[10px] font-bold text-[var(--color-accent-blue)] bg-[var(--color-bg-base)] px-2.5 py-0.5 rounded-full shadow-neu-flat">
+          <span className="text-[10px] font-bold text-[var(--color-accent-blue)] bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] px-2.5 py-0.5 rounded-full shadow-neu-flat">
             Medición de Indicadores
           </span>
         )}
@@ -97,7 +123,7 @@ export function EvaluationCountdownCard({
               {formattedDate}
             </span>
           </div>
-          <div className="w-9 h-9 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
             <Calendar className="w-4 h-4" />
           </div>
         </div>
@@ -119,8 +145,8 @@ export function EvaluationCountdownCard({
         ) : (
           <div className="grid grid-cols-2 gap-3 pt-1">
             {/* Días */}
-            <div className="p-3 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-pressed flex flex-col items-center justify-center">
-              <span className="text-3xl sm:text-4xl font-black text-[var(--color-accent-blue)] tracking-tight">
+            <div className="p-3 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed flex flex-col items-center justify-center">
+              <span className="text-3xl sm:text-4xl font-black text-[var(--color-accent-blue)] tracking-tight tabular-nums">
                 {days}
               </span>
               <span className="text-[10px] font-bold text-[var(--color-text-muted)] tracking-wider mt-0.5 uppercase">
@@ -129,8 +155,8 @@ export function EvaluationCountdownCard({
             </div>
 
             {/* Horas */}
-            <div className="p-3 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-pressed flex flex-col items-center justify-center">
-              <span className="text-3xl sm:text-4xl font-black text-[var(--color-text-main)] tracking-tight">
+            <div className="p-3 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed flex flex-col items-center justify-center">
+              <span className="text-3xl sm:text-4xl font-black text-[var(--color-text-main)] tracking-tight tabular-nums">
                 {hours}
               </span>
               <span className="text-[10px] font-bold text-[var(--color-text-muted)] tracking-wider mt-0.5 uppercase">
@@ -141,9 +167,9 @@ export function EvaluationCountdownCard({
         )}
 
         {fechaInicio && (
-          <div className="pt-2 border-t border-[var(--color-text-muted)]/20 flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
+          <div className="pt-2 border-t border-[var(--color-border-subtle)] flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
             <span>Ficha Inicial de referencia:</span>
-            <span className="font-semibold text-[var(--color-text-main)]">{fechaInicio}</span>
+            <span className="font-semibold text-[var(--color-text-main)] tabular-nums">{fechaInicio}</span>
           </div>
         )}
       </NeuCard>

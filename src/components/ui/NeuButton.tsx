@@ -18,11 +18,13 @@ export function NeuButton({
     <motion.button
       whileTap={{ scale: 0.98 }}
       className={cn(
-        "flex items-center justify-center font-medium transition-all duration-200 outline-none",
-        "bg-[var(--color-bg-base)] text-[var(--color-text-muted)]",
-        isActive ? "shadow-neu-pressed text-[var(--color-accent-blue)]" : "shadow-neu-flat active:shadow-neu-pressed",
+        "flex items-center justify-center font-medium transition-all duration-200 outline-none cursor-pointer border border-[var(--color-border-subtle)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent-blue)]/40",
+        "bg-[var(--color-surface-card)] text-[var(--color-text-muted)]",
+        isActive
+          ? "bg-[var(--color-surface-inset)] shadow-neu-pressed text-[var(--color-accent-blue)] border-[var(--color-accent-blue)]/40"
+          : "shadow-neu-flat active:shadow-neu-pressed hover:text-[var(--color-text-main)]",
         variant === "circle" ? "rounded-full p-3 shadow-neu-circle" : "rounded-2xl px-6 py-3",
-        variant === "primary" && !isActive && "text-[var(--color-accent-blue)]",
+        variant === "primary" && !isActive && "text-[var(--color-accent-blue)] font-bold",
         className
       )}
       {...(props as any)}
@@ -31,5 +33,3 @@ export function NeuButton({
     </motion.button>
   );
 }
-
-

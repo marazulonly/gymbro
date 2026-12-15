@@ -2,8 +2,8 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { NeuCard } from "@/components/ui/NeuCard";
 import { NeuButton } from "@/components/ui/NeuButton";
 import { NeuInput } from "@/components/ui/NeuInput";
-import { Dumbbell, Check, Play, Pause, RotateCcw, Droplets, Calendar, Scale, Ruler, Target, Clock, Activity, ChevronRight, Coffee, Sparkles, ArrowLeft, BarChart2, MoreVertical, Plus, ChevronDown, Lock, FileText, AlertCircle } from "lucide-react";
-import { useStore, getClientRoutines, getClientActiveRoutines, getDiaSemanaNombre, getDiaSemanaCorto, SerieLograda, EjercicioRealizadoLog } from "@/store";
+import { Dumbbell, Check, Play, Droplets, Calendar, Scale, Clock, Activity, ChevronRight, Coffee, ArrowLeft, MoreVertical, Plus, ChevronDown, Lock, AlertCircle, MessageCircle, Minus, BarChart3 } from "lucide-react";
+import { useStore, getClientActiveRoutines, getDiaSemanaNombre, SerieLograda, EjercicioRealizadoLog } from "@/store";
 import { playLogradoSound } from "@/utils/audio";
 import { motion, AnimatePresence } from "motion/react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -81,6 +81,17 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
 
   const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
   const hasFichaInicial = !!ficha;
+  const assignedTrainer = useMemo(() => {
+    if (!currentUser?.id_entrenador) return null;
+    return usuarios.find((u) => u.id === currentUser.id_entrenador) || null;
+  }, [usuarios, currentUser?.id_entrenador]);
+  const trainerWaUrl = useMemo(() => {
+    if (!assignedTrainer?.whatsapp) return null;
+    const digits = assignedTrainer.whatsapp.replace(/\D/g, "");
+    if (!digits) return null;
+    const full = digits.length === 9 ? `51${digits}` : digits;
+    return `https://wa.me/${full}?text=${encodeURIComponent(`Hola ${assignedTrainer.nombre}, necesito que registres mi Ficha Inicial en GymBro para iniciar mi entrenamiento.`)}`;
+  }, [assignedTrainer]);
 
   // General routine access status
   const generalAccess = checkAthleteRoutineAccess(currentUser, usuarios);
@@ -222,12 +233,25 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
 
         {/* Ficha Inicial notice banner if missing */}
         {!hasFichaInicial && (
-          <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 flex items-start gap-2.5 text-xs shadow-sm">
-            <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold block text-xs mb-0.5">Ficha Inicial Requerida</span>
-              Tu entrenador debe registrar tu Ficha Inicial con tus datos de referencia antes de iniciar tus entrenamientos.
+          <div className="mx-4 mt-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 flex flex-col gap-2 text-xs shadow-sm">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold block text-xs mb-0.5">Ficha Inicial Requerida</span>
+                Tu entrenador debe registrar tu Ficha Inicial con tus datos de referencia antes de iniciar tus entrenamientos.
+              </div>
             </div>
+            {trainerWaUrl && (
+              <a
+                href={trainerWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all"
+              >
+                <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                <span>Solicitar por WhatsApp</span>
+              </a>
+            )}
           </div>
         )}
 
@@ -237,6 +261,8 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
             fechaChequeo={ficha?.fecha_chequeo}
             fechaInicio={ficha?.fecha_inicio}
             uiStyle={uiStyle}
+            trainerName={assignedTrainer?.nombre}
+            trainerWhatsapp={assignedTrainer?.whatsapp}
           />
         </div>
 
@@ -310,14 +336,12 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
             ) : (
               routineExercises.map((er) => {
                 const ex = ejercicios.find((e) => e.id === er.id_ejercicio);
-                const targetKg1 = er.series_objetivo * 5;
-                const targetKg2 = er.series_objetivo * 5 + 5;
 
                 return (
                   <div
                     key={er.id}
                     onClick={() => displayRoutine && handleTryStartWorkout(displayRoutine.id)}
-                    className="bg-[var(--color-bg-base)] rounded-[26px] p-4 border border-[var(--color-text-muted)]/20 shadow-sm flex flex-col gap-2.5 cursor-pointer hover:border-[var(--color-accent-blue)]/60 active:scale-[0.99] transition-all"
+                    className="bg-[var(--color-surface-card)] rounded-[26px] p-4 border border-[var(--color-border-subtle)] shadow-sm flex flex-col gap-2.5 cursor-pointer hover:border-[var(--color-accent-blue)]/60 active:scale-[0.99] transition-all"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -325,10 +349,10 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
                           <MuscleIcon className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                          <h4 className="font-bold text-sm text-[var(--color-text-main)] leading-tight">
                             {ex?.nombre || 'Ejercicio de Fuerza'}
                           </h4>
-                          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
                             {ex?.grupo_muscular || 'Músculo Principal'}
                           </span>
                         </div>
@@ -338,7 +362,7 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleTryStartWorkout(displayRoutine.id);
+                          if (displayRoutine) handleTryStartWorkout(displayRoutine.id);
                         }}
                         className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
                       >
@@ -346,23 +370,23 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
                       </button>
                     </div>
 
-                    {/* 2-column bulleted reps & weights matching the photo */}
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300 font-medium pl-14">
+                    {/* Real coach prescription grid */}
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[var(--color-text-main)] font-medium pl-14 tabular-nums">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                        <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                        <span className="text-amber-500 text-base leading-none">•</span>
+                        <span>{er.series_objetivo} series</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                        <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                        <span className="text-amber-500 text-base leading-none">•</span>
+                        <span>{er.reps_objetivo || "10-12"} reps</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                        <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                        <span className="text-amber-500 text-base leading-none">•</span>
+                        <span>{er.descanso_segundos || 90}s descanso</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                        <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                        <span className="text-amber-500 text-base leading-none">•</span>
+                        <span>RPE {er.rpe_objetivo || 8}{er.tempo && er.tempo !== '-' ? ` • ${er.tempo}` : ''}</span>
                       </div>
                     </div>
 
@@ -413,6 +437,8 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
         <MissingFichaModal
           isOpen={missingFichaModalOpen}
           onClose={() => setMissingFichaModalOpen(false)}
+          trainerName={assignedTrainer?.nombre}
+          trainerWhatsapp={assignedTrainer?.whatsapp}
         />
       </div>
     );
@@ -453,12 +479,25 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
 
       {/* Ficha Inicial notice banner if missing */}
       {!hasFichaInicial && (
-        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 flex items-start gap-2.5 text-xs shadow-neu-flat">
-          <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold block text-xs mb-0.5">Ficha Inicial Requerida</span>
-            Tu entrenador debe crear tu Ficha Inicial con tus datos de referencia antes de iniciar tu entrenamiento.
+        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 flex flex-col gap-2 text-xs shadow-neu-flat">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold block text-xs mb-0.5">Ficha Inicial Requerida</span>
+              Tu entrenador debe crear tu Ficha Inicial con tus datos de referencia antes de iniciar tu entrenamiento.
+            </div>
           </div>
+          {trainerWaUrl && (
+            <a
+              href={trainerWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="self-start px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all"
+            >
+              <MessageCircle className="w-3.5 h-3.5 fill-current" />
+              <span>Solicitar por WhatsApp</span>
+            </a>
+          )}
         </div>
       )}
 
@@ -495,7 +534,7 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
                 <span className="text-[var(--color-accent-blue)] text-xs font-bold uppercase tracking-wider">
                   Rutina de Hoy • {getDiaSemanaNombre(todayRoutine.dia_semana)}
                 </span>
-                <span className="text-[9px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-white px-1.5 py-0.2 rounded shadow-sm">
+                <span className="text-[9px] font-black uppercase tracking-wider bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] px-1.5 py-0.5 rounded shadow-sm">
                   Hoy
                 </span>
               </div>
@@ -561,11 +600,13 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
         </NeuCard>
       </div>
 
-      {/* Cuenta Regresiva de Siguiente Evaluación Física (Reemplaza la lista de Plan Semanal) */}
+      {/* Cuenta Regresiva de Siguiente Evaluación Física */}
       <EvaluationCountdownCard
         fechaChequeo={ficha?.fecha_chequeo}
         fechaInicio={ficha?.fecha_inicio}
         uiStyle={uiStyle}
+        trainerName={assignedTrainer?.nombre}
+        trainerWhatsapp={assignedTrainer?.whatsapp}
       />
 
       {/* Modal dialog when trying to access locked routine in Neumorphic mode */}
@@ -603,6 +644,8 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
       <MissingFichaModal
         isOpen={missingFichaModalOpen}
         onClose={() => setMissingFichaModalOpen(false)}
+        trainerName={assignedTrainer?.nombre}
+        trainerWhatsapp={assignedTrainer?.whatsapp}
       />
     </div>
   );
@@ -633,6 +676,10 @@ function LiveWorkout({
   const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
   const hasFichaInicial = !!ficha;
   const [missingFichaModalOpen, setMissingFichaModalOpen] = useState(false);
+  const assignedTrainer = useMemo(() => {
+    if (!currentUser?.id_entrenador) return null;
+    return usuarios.find((u) => u.id === currentUser.id_entrenador) || null;
+  }, [usuarios, currentUser?.id_entrenador]);
 
   const activeRoutines = getClientActiveRoutines(rutinas, currentUser);
   const todayDay = new Date().getDay();
@@ -737,6 +784,19 @@ function LiveWorkout({
   const [reps, setReps] = useState("10");
   const [weight, setWeight] = useState("");
   const [rpe, setRpe] = useState("8");
+  const [lastExerciseHint, setLastExerciseHint] = useState<string | null>(null);
+
+  const stepWeight = (delta: number) => {
+    const currentVal = parseFloat(weight) || 0;
+    const nextVal = Math.max(0, Math.round((currentVal + delta) * 10) / 10);
+    setWeight(String(nextVal));
+  };
+
+  const stepReps = (delta: number) => {
+    const currentVal = parseInt(reps, 10) || 0;
+    const nextVal = Math.max(1, currentVal + delta);
+    setReps(String(nextVal));
+  };
 
   // Timer countdown
   useEffect(() => {
@@ -825,14 +885,34 @@ function LiveWorkout({
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const nowTs = Date.now();
 
+    // Find most recent historical record for this athlete & exercise to preload weight/reps
+    const previousLog = ejerciciosRealizados
+      .filter(
+        (log) =>
+          log.id_cliente === currentUser?.id &&
+          (log.id_ejercicio === er.id_ejercicio || log.id_ejercicio_rutina === er.id) &&
+          log.series &&
+          log.series.length > 0
+      )
+      .sort((a, b) => (b.fin_timestamp || 0) - (a.fin_timestamp || 0))[0];
+
+    if (previousLog && previousLog.series.length > 0) {
+      const refSerie = previousLog.series[0];
+      setLastExerciseHint(
+        `${refSerie.peso_kg > 0 ? `${refSerie.peso_kg} kg × ` : ""}${refSerie.reps} reps (${previousLog.fecha})`
+      );
+    } else {
+      setLastExerciseHint(null);
+    }
+
     if (partial && partial.series.length > 0) {
-      // Resume from partial progress
+      // Resume from partial progress (preload from last logged set in this session)
       setLoggedSeries([...partial.series]);
       const nextSetNum = Math.min(partial.series.length + 1, er.series_objetivo);
       setCurrentSet(nextSetNum);
       const last = partial.series[partial.series.length - 1];
       setWeight(last.peso_kg > 0 ? String(last.peso_kg) : "");
-      setReps(String(last.reps || er.reps_objetivo.split('-')[0] || 10));
+      setReps(String(last.reps || er.reps_objetivo?.split('-')[0] || 10));
       setRpe(String(last.rpe || er.rpe_objetivo || 8));
       setExerciseStartTime(partial.hora_inicio || nowTimeStr);
       setExerciseStartTimestamp(partial.inicio_timestamp || nowTs);
@@ -840,8 +920,19 @@ function LiveWorkout({
         ? Math.max(0, Math.floor((nowTs - partial.inicio_timestamp) / 1000)) 
         : 0;
       setExerciseElapsedSeconds(elapsedSinceStart);
+    } else if (previousLog && previousLog.series.length > 0) {
+      // Fresh start with preloaded weight & reps from most recent real log
+      const firstPrev = previousLog.series[0];
+      setLoggedSeries([]);
+      setCurrentSet(1);
+      setWeight(firstPrev.peso_kg > 0 ? String(firstPrev.peso_kg) : "");
+      setReps(String(firstPrev.reps || er.reps_objetivo?.split('-')[0] || "10"));
+      setRpe(String(firstPrev.rpe || er.rpe_objetivo || "8"));
+      setExerciseStartTime(nowTimeStr);
+      setExerciseStartTimestamp(nowTs);
+      setExerciseElapsedSeconds(0);
     } else {
-      // Fresh start
+      // Fresh start without prior history
       setLoggedSeries([]);
       setCurrentSet(1);
       setWeight("");
@@ -1098,9 +1189,15 @@ function LiveWorkout({
             )}
           </div>
           <div className="flex justify-between text-xs text-[var(--color-text-muted)] font-medium mt-1.5">
-            <span>Tempo: <strong>{currentEr.tempo}</strong></span>
+            <span>Tempo: <strong>{currentEr.tempo || '-'}</strong></span>
             <span>Objetivo: <strong>{currentEr.reps_objetivo} reps @ RPE {currentEr.rpe_objetivo}</strong></span>
           </div>
+          {lastExerciseHint && (
+            <div className="mt-2 px-2.5 py-1 rounded-xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] text-[11px] font-semibold text-[var(--color-text-muted)] flex items-center justify-between">
+              <span>Última sesión registrada:</span>
+              <span className="text-[var(--color-accent-blue)] font-bold tabular-nums">{lastExerciseHint}</span>
+            </div>
+          )}
           {currentEx.instrucciones && (
             <p className="mt-2 text-xs italic text-[var(--color-accent-blue)]">{currentEx.instrucciones}</p>
           )}
@@ -1115,7 +1212,7 @@ function LiveWorkout({
             {loggedSeries.map((s) => (
               <span
                 key={s.numero_serie}
-                className="text-[11px] px-2.5 py-1 rounded-xl bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-text-main)] font-semibold shrink-0"
+                className="text-[11px] px-2.5 py-1 rounded-xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed text-[var(--color-text-main)] font-semibold shrink-0 tabular-nums"
               >
                 S{s.numero_serie}: {s.reps} reps × {s.peso_kg} kg
               </span>
@@ -1131,27 +1228,34 @@ function LiveWorkout({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="flex-1 flex flex-col items-center justify-center gap-6 py-8"
+              className="flex-1 flex flex-col items-center justify-center gap-5 py-6"
             >
-              <div className="relative w-40 h-40 rounded-full shadow-neu-flat flex flex-col items-center justify-center">
-                <div className="absolute inset-2 rounded-full shadow-neu-pressed pointer-events-none"></div>
-                <span className="text-5xl font-bold text-[var(--color-accent-blue)]">{formatTime(timer)}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-blue)] bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] px-3 py-1 rounded-full">
+                Siguiente: Serie {currentSet}/{currentEr.series_objetivo}
+              </span>
+
+              <div className="relative w-44 h-44 rounded-full shadow-neu-flat bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] flex flex-col items-center justify-center">
+                <div className="absolute inset-2.5 rounded-full shadow-neu-pressed pointer-events-none" />
+                <span className="text-5xl font-black text-[var(--color-accent-blue)] tabular-nums">{formatTime(timer)}</span>
                 <span className="text-xs text-[var(--color-text-muted)] font-bold mt-2 uppercase tracking-wider">
                   Descanso
                 </span>
               </div>
               
-              <div className="flex gap-4">
-                <NeuButton variant="circle" onClick={() => setTimer((t) => t + 30)} className="font-bold text-xs">
-                  +30s
+              <div className="flex items-center gap-3">
+                <NeuButton variant="circle" onClick={() => setTimer((t) => Math.max(0, t - 15))} className="w-12 h-12 font-bold text-xs tabular-nums">
+                  -15s
                 </NeuButton>
                 <NeuButton 
-                  variant="circle" 
                   onClick={() => setIsResting(false)} 
-                  className="text-[var(--color-accent-green)]"
+                  className="px-5 h-12 bg-[var(--color-accent-green)] text-[var(--color-accent-contrast)] font-bold text-xs flex items-center gap-1.5 shadow-md"
                   title="Saltar descanso"
                 >
-                  <Play className="w-5 h-5 ml-0.5" />
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Siguiente Serie</span>
+                </NeuButton>
+                <NeuButton variant="circle" onClick={() => setTimer((t) => t + 30)} className="w-12 h-12 font-bold text-xs tabular-nums">
+                  +30s
                 </NeuButton>
               </div>
             </motion.div>
@@ -1163,64 +1267,131 @@ function LiveWorkout({
               exit={{ opacity: 0, x: -20 }}
               className="flex flex-col gap-3 mt-1"
             >
-              <div className="grid grid-cols-2 gap-3">
-                <NeuInput 
-                  label="Peso (kg)" 
-                  type="number" 
-                  step="0.5"
-                  value={weight} 
-                  placeholder="ej. 15"
-                  onChange={(e) => setWeight(e.target.value)} 
-                  className="text-center text-lg font-bold h-12"
-                />
-                <NeuInput 
-                  label="Repeticiones" 
-                  type="text" 
-                  value={reps} 
-                  onChange={(e) => setReps(e.target.value)} 
-                  className="text-center text-lg font-bold h-12"
-                />
-              </div>
-              
-              <div className="w-1/2 mx-auto">
-                <NeuInput 
-                  label="RPE (1-10)" 
-                  type="number" 
-                  min="1"
-                  max="10"
-                  value={rpe} 
-                  onChange={(e) => setRpe(e.target.value)} 
-                  className="text-center text-lg font-bold h-12"
-                />
+              {/* Peso & Reps with tactile quick steppers */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Peso (kg) */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-[var(--color-text-muted)] pl-1">Peso (kg)</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => stepWeight(-2.5)}
+                      aria-label="Restar 2.5 kg"
+                      className="h-12 px-2.5 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-neu-flat text-xs font-extrabold text-[var(--color-text-main)] hover:text-[var(--color-accent-blue)] active:scale-95 transition-all cursor-pointer shrink-0 tabular-nums"
+                    >
+                      -2.5
+                    </button>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.5"
+                      min="0"
+                      value={weight}
+                      placeholder="0"
+                      onChange={(e) => setWeight(e.target.value)}
+                      className="w-full min-w-0 h-12 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] px-2 text-center text-lg font-black text-[var(--color-text-main)] shadow-neu-pressed outline-none focus:ring-2 focus:ring-[var(--color-accent-blue)]/30 tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => stepWeight(2.5)}
+                      aria-label="Sumar 2.5 kg"
+                      className="h-12 px-2.5 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-neu-flat text-xs font-extrabold text-[var(--color-accent-blue)] active:scale-95 transition-all cursor-pointer shrink-0 tabular-nums"
+                    >
+                      +2.5
+                    </button>
+                  </div>
+                </div>
+
+                {/* Repeticiones */}
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-[var(--color-text-muted)] pl-1">Repeticiones</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => stepReps(-1)}
+                      aria-label="Restar 1 repetición"
+                      className="w-12 h-12 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-neu-flat flex items-center justify-center text-[var(--color-text-main)] hover:text-[var(--color-accent-blue)] active:scale-95 transition-all cursor-pointer shrink-0"
+                    >
+                      <Minus className="w-4 h-4 stroke-[2.8]" />
+                    </button>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      value={reps}
+                      onChange={(e) => setReps(e.target.value)}
+                      className="w-full min-w-0 h-12 rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] px-2 text-center text-lg font-black text-[var(--color-text-main)] shadow-neu-pressed outline-none focus:ring-2 focus:ring-[var(--color-accent-blue)]/30 tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => stepReps(1)}
+                      aria-label="Sumar 1 repetición"
+                      className="w-12 h-12 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-neu-flat flex items-center justify-center text-[var(--color-accent-blue)] active:scale-95 transition-all cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.8]" />
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              {/* Aviso con el mensaje "LOGRADO" en el mismo tamaño del botón borrado cuando se pulsa el cronómetro */}
-              <AnimatePresence>
-                {showLogradoNotice && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                    transition={{ duration: 0.2 }}
-                    className="mt-2 h-14 w-full rounded-2xl flex items-center justify-center gap-2.5 shadow-neu-flat bg-[var(--color-bg-base)] text-[var(--color-accent-green)] font-extrabold text-lg tracking-wide border border-[var(--color-accent-green)]/40 select-none"
-                  >
-                    <Check className="w-7 h-7 stroke-[3]" />
-                    <span>LOGRADO</span>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* RPE Selector */}
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)]">
+                <span className="text-xs font-bold text-[var(--color-text-muted)] shrink-0">RPE (Esfuerzo)</span>
+                <div className="flex items-center gap-1.5">
+                  {[6, 7, 8, 9, 10].map((val) => {
+                    const active = String(rpe) === String(val);
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setRpe(String(val))}
+                        className={`w-8 h-8 rounded-xl text-xs font-black transition-all cursor-pointer tabular-nums ${
+                          active
+                            ? 'bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm scale-105'
+                            : 'bg-[var(--color-surface-inset)] text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]'
+                        }`}
+                      >
+                        {val}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-              {/* Reloj que marca los segundos que van transcurriendo mientras desarrolla el ejercicio; pulsar sobre él completa la serie */}
-              <div className="flex justify-center my-2">
+              {/* Tactile Explicit Primary CTA Button */}
+              <button
+                type="button"
+                disabled={showLogradoNotice}
+                onClick={handleLogradoClick}
+                className={`w-full h-14 rounded-2xl font-black text-base tracking-wide flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-all cursor-pointer ${
+                  showLogradoNotice
+                    ? "bg-emerald-500 text-white"
+                    : uiStyle === 'neon_lime'
+                    ? "bg-[#CCFF00] hover:bg-[#bbf500] text-black shadow-[0_0_20px_rgba(204,255,0,0.35)]"
+                    : "bg-[var(--color-accent-green)] hover:opacity-95 text-[var(--color-accent-contrast)]"
+                }`}
+              >
+                <Check className="w-6 h-6 stroke-[3]" />
+                <span>
+                  {showLogradoNotice
+                    ? "LOGRADO"
+                    : currentSet >= currentEr.series_objetivo
+                    ? `Completar Serie ${currentSet}/${currentEr.series_objetivo} y Finalizar`
+                    : `Completar Serie ${currentSet}/${currentEr.series_objetivo}`}
+                </span>
+              </button>
+
+              {/* Reloj cronómetro (también tocable para completar serie) */}
+              <div className="flex justify-center my-1">
                 <AnalogExerciseClock 
                   elapsedSeconds={exerciseElapsedSeconds} 
-                  size={180} 
+                  size={164} 
                   onClick={handleLogradoClick}
                 />
               </div>
 
-              <p className="text-xs text-center text-[var(--color-text-muted)] font-medium mt-1 select-none">
-                Pulsa sobre el cronometro cuando acabes la serie.
+              <p className="text-[11px] text-center text-[var(--color-text-muted)] font-medium select-none">
+                Pulsa <strong>Completar Serie</strong> o toca el cronómetro al terminar tu serie.
               </p>
             </motion.div>
           )}
@@ -1295,7 +1466,7 @@ function LiveWorkout({
                       ? isSelected
                         ? 'bg-black text-[#CCFF00]'
                         : 'bg-[#CCFF00] text-black shadow-sm'
-                      : 'bg-[var(--color-accent-blue)] text-white shadow-sm'
+                      : 'bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)] shadow-sm'
                   }`}>
                     Hoy
                   </span>
@@ -1416,9 +1587,6 @@ function LiveWorkout({
                 const hasPartial = partial && partial.series.length > 0;
 
                 if (uiStyle === 'neon_lime') {
-                  const targetKg1 = er.series_objetivo * 5;
-                  const targetKg2 = er.series_objetivo * 5 + 5;
-
                   return (
                     <div
                       key={er.id}
@@ -1446,22 +1614,22 @@ function LiveWorkout({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-zinc-300 font-semibold pl-14">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-zinc-300 font-semibold pl-14 tabular-nums">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[#CCFF00] text-base leading-none">•</span>
-                          <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                          <span>{er.series_objetivo} series</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[#CCFF00] text-base leading-none">•</span>
-                          <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                          <span>{er.reps_objetivo || "10-12"} reps</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[#CCFF00] text-base leading-none">•</span>
-                          <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                          <span>{er.descanso_segundos || 90}s descanso</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-[#CCFF00] text-base leading-none">•</span>
-                          <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                          <span>RPE {er.rpe_objetivo || 8}{er.tempo && er.tempo !== '-' ? ` • ${er.tempo}` : ''}</span>
                         </div>
                       </div>
 
@@ -1480,14 +1648,11 @@ function LiveWorkout({
                 }
 
                 if (uiStyle === 'modern_gold') {
-                  const targetKg1 = er.series_objetivo * 5;
-                  const targetKg2 = er.series_objetivo * 5 + 5;
-
                   return (
                     <div
                       key={er.id}
                       onClick={() => handleStartExercise(er)}
-                      className="bg-[var(--color-bg-base)] rounded-[24px] p-4 border border-[var(--color-text-muted)]/20 shadow-sm flex flex-col gap-2.5 cursor-pointer hover:border-[var(--color-accent-blue)]/60 active:scale-[0.99] transition-all"
+                      className="bg-[var(--color-surface-card)] rounded-[24px] p-4 border border-[var(--color-border-subtle)] shadow-sm flex flex-col gap-2.5 cursor-pointer hover:border-[var(--color-accent-blue)]/60 active:scale-[0.99] transition-all"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -1495,10 +1660,10 @@ function LiveWorkout({
                             <MuscleIcon className="w-6 h-6 text-white" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                            <h4 className="font-bold text-sm text-[var(--color-text-main)] leading-tight">
                               {ex?.nombre}
                             </h4>
-                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
                               {ex?.grupo_muscular || 'Fuerza'}
                             </span>
                           </div>
@@ -1510,22 +1675,22 @@ function LiveWorkout({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300 font-medium pl-14">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-[var(--color-text-main)] font-medium pl-14 tabular-nums">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                          <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                          <span className="text-amber-500 text-base leading-none">•</span>
+                          <span>{er.series_objetivo} series</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                          <span>{er.reps_objetivo || 8} Reps {targetKg1} kg</span>
+                          <span className="text-amber-500 text-base leading-none">•</span>
+                          <span>{er.reps_objetivo || "10-12"} reps</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                          <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                          <span className="text-amber-500 text-base leading-none">•</span>
+                          <span>{er.descanso_segundos || 90}s descanso</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-900 dark:text-white text-base leading-none">•</span>
-                          <span>{Math.max(Number(er.reps_objetivo || 8) + 2, 10)} Reps {targetKg2} kg</span>
+                          <span className="text-amber-500 text-base leading-none">•</span>
+                          <span>RPE {er.rpe_objetivo || 8}{er.tempo && er.tempo !== '-' ? ` • ${er.tempo}` : ''}</span>
                         </div>
                       </div>
 
@@ -1732,23 +1897,50 @@ function LiveWorkout({
       <MissingFichaModal
         isOpen={missingFichaModalOpen}
         onClose={() => setMissingFichaModalOpen(false)}
+        trainerName={assignedTrainer?.nombre}
+        trainerWhatsapp={assignedTrainer?.whatsapp}
       />
     </div>
   );
 }
 
-const mockData = [
-  { name: 'S1', rm: 80 },
-  { name: 'S2', rm: 82.5 },
-  { name: 'S3', rm: 85 },
-  { name: 'S4', rm: 87.5 },
-  { name: 'S5', rm: 90 },
-];
-
 function ClientProgress() {
-  const { currentUser, fichasProgreso } = useStore();
+  const { currentUser, fichasProgreso, ejerciciosRealizados } = useStore();
   const [subTab, setSubTab] = useState<"progreso" | "ficha">("progreso");
   const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
+
+  const realLogs = useMemo(() => {
+    if (!currentUser?.id) return [];
+    return ejerciciosRealizados
+      .filter((l) => l.id_cliente === currentUser.id)
+      .sort((a, b) => (a.fin_timestamp || 0) - (b.fin_timestamp || 0));
+  }, [ejerciciosRealizados, currentUser?.id]);
+
+  const realChartData = useMemo(() => {
+    return realLogs
+      .map((log) => {
+        const maxWeight = log.series.reduce((m, s) => Math.max(m, Number(s.peso_kg) || 0), 0);
+        const parts = (log.fecha || "").split("-");
+        const shortDate = parts.length === 3 ? `${parts[2]}/${parts[1]}` : log.fecha;
+        return {
+          name: shortDate,
+          rm: maxWeight,
+          exercise: log.nombre_ejercicio,
+        };
+      })
+      .filter((d) => d.rm > 0)
+      .slice(-10);
+  }, [realLogs]);
+
+  const totalSeriesCount = useMemo(
+    () => realLogs.reduce((acc, log) => acc + (log.series?.length || 0), 0),
+    [realLogs]
+  );
+
+  const maxLoadKg = useMemo(
+    () => realLogs.reduce((max, log) => Math.max(max, ...log.series.map((s) => Number(s.peso_kg) || 0)), 0),
+    [realLogs]
+  );
 
   let diasRestantes: number | null = null;
   if (ficha?.fecha_chequeo) {
@@ -1761,17 +1953,19 @@ function ClientProgress() {
     return (
       <div className="flex flex-col gap-3">
         {/* Toggle sub-view pill */}
-        <div className="flex bg-[var(--color-bg-base)] p-1 rounded-2xl shadow-neu-pressed">
+        <div className="flex bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] p-1 rounded-2xl shadow-neu-pressed">
           <button
+            type="button"
             onClick={() => setSubTab("progreso")}
-            className="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-accent-blue)]"
+            className="flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-[var(--color-surface-card)] shadow-neu-flat text-[var(--color-accent-blue)] cursor-pointer"
           >
             <Activity className="w-3.5 h-3.5" />
             <span>Tu Progreso</span>
           </button>
           <button
+            type="button"
             onClick={() => setSubTab("ficha")}
-            className="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+            className="flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
           >
             <Scale className="w-3.5 h-3.5" />
             <span>Control Físico & Medidas</span>
@@ -1786,17 +1980,19 @@ function ClientProgress() {
   return (
     <div className="flex flex-col gap-4 h-full pb-10">
       {/* Toggle sub-view pill */}
-      <div className="flex bg-[var(--color-bg-base)] p-1 rounded-2xl shadow-neu-pressed">
+      <div className="flex bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] p-1 rounded-2xl shadow-neu-pressed">
         <button
+          type="button"
           onClick={() => setSubTab("progreso")}
-          className="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+          className="flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] cursor-pointer"
         >
           <Activity className="w-3.5 h-3.5" />
           <span>Tu Progreso</span>
         </button>
         <button
+          type="button"
           onClick={() => setSubTab("ficha")}
-          className="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-accent-blue)]"
+          className="flex-1 py-2 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 bg-[var(--color-surface-card)] shadow-neu-flat text-[var(--color-accent-blue)] cursor-pointer"
         >
           <Scale className="w-3.5 h-3.5" />
           <span>Control Físico & Medidas</span>
@@ -1809,9 +2005,9 @@ function ClientProgress() {
       </div>
 
       {/* Ficha de Evaluación del Entrenador */}
-      {ficha && (
+      {ficha ? (
         <NeuCard className="p-4 flex flex-col gap-3">
-          <div className="flex justify-between items-center border-b border-[var(--color-text-muted)]/20 pb-2">
+          <div className="flex justify-between items-center border-b border-[var(--color-border-subtle)] pb-2">
             <div className="flex items-center gap-2 text-[var(--color-accent-blue)] font-bold text-xs uppercase tracking-wider">
               <Activity className="w-4 h-4" />
               <span>Control Físico & Chequeos</span>
@@ -1820,10 +2016,10 @@ function ClientProgress() {
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                   diasRestantes < 0
-                    ? "bg-red-100 text-red-600"
+                    ? "bg-rose-500/15 text-rose-500"
                     : diasRestantes <= 3
-                    ? "bg-amber-100 text-amber-700"
-                    : "bg-emerald-100 text-emerald-700"
+                    ? "bg-amber-500/15 text-amber-500"
+                    : "bg-emerald-500/15 text-emerald-500"
                 }`}
               >
                 {diasRestantes < 0
@@ -1836,36 +2032,36 @@ function ClientProgress() {
           </div>
 
           {/* Dates row */}
-          <div className="flex justify-between text-xs text-[var(--color-text-muted)] bg-[var(--color-bg-base)] px-3 py-2 rounded-xl shadow-neu-pressed">
+          <div className="flex justify-between text-xs text-[var(--color-text-muted)] bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] px-3 py-2 rounded-xl shadow-neu-pressed">
             <div className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[var(--color-accent-blue)]" />
-              <span>Inicio: <strong className="text-[var(--color-text-main)]">{ficha.fecha_inicio}</strong></span>
+              <span>Inicio: <strong className="text-[var(--color-text-main)] tabular-nums">{ficha.fecha_inicio}</strong></span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[var(--color-accent-green)]" />
-              <span>Revisión: <strong className="text-[var(--color-text-main)]">{ficha.fecha_chequeo}</strong></span>
+              <span>Revisión: <strong className="text-[var(--color-text-main)] tabular-nums">{ficha.fecha_chequeo}</strong></span>
             </div>
           </div>
 
           {/* Metrics Grid */}
-          <div className="grid grid-cols-4 gap-2 text-center pt-1">
-            <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
+          <div className="grid grid-cols-4 gap-2 text-center pt-1 tabular-nums">
+            <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
               <span className="text-[9px] text-[var(--color-text-muted)]">Peso</span>
               <span className="font-bold text-[var(--color-text-main)] text-xs">{ficha.peso_kg} kg</span>
             </div>
-            <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
+            <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
               <span className="text-[9px] text-[var(--color-text-muted)]">Grasa</span>
               <span className="font-bold text-[var(--color-text-main)] text-xs">
                 {ficha.grasa_porcentaje ? `${ficha.grasa_porcentaje}%` : "--"}
               </span>
             </div>
-            <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
+            <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
               <span className="text-[9px] text-[var(--color-text-muted)]">Músculo</span>
               <span className="font-bold text-[var(--color-text-main)] text-xs">
                 {ficha.musculo_porcentaje ? `${ficha.musculo_porcentaje}%` : "--"}
               </span>
             </div>
-            <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
+            <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-2 rounded-xl flex flex-col">
               <span className="text-[9px] text-[var(--color-text-muted)]">Cintura</span>
               <span className="font-bold text-[var(--color-text-main)] text-xs">
                 {ficha.cintura_cm ? `${ficha.cintura_cm} cm` : "--"}
@@ -1875,24 +2071,24 @@ function ClientProgress() {
 
           {/* Anthropometrics Detail */}
           {(ficha.cadera_cm || ficha.pecho_cm || ficha.brazo_cm || ficha.muslo_cm) && (
-            <div className="grid grid-cols-4 gap-2 text-center text-[10px]">
+            <div className="grid grid-cols-4 gap-2 text-center text-[10px] tabular-nums">
               {ficha.cadera_cm && (
-                <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
+                <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
                   Cadera: <strong className="text-[var(--color-text-main)]">{ficha.cadera_cm}cm</strong>
                 </div>
               )}
               {ficha.pecho_cm && (
-                <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
+                <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
                   Pecho: <strong className="text-[var(--color-text-main)]">{ficha.pecho_cm}cm</strong>
                 </div>
               )}
               {ficha.brazo_cm && (
-                <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
+                <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
                   Brazo: <strong className="text-[var(--color-text-main)]">{ficha.brazo_cm}cm</strong>
                 </div>
               )}
               {ficha.muslo_cm && (
-                <div className="bg-[var(--color-bg-base)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
+                <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] shadow-neu-pressed p-1.5 rounded-lg text-[var(--color-text-muted)]">
                   Muslo: <strong className="text-[var(--color-text-main)]">{ficha.muslo_cm}cm</strong>
                 </div>
               )}
@@ -1901,7 +2097,7 @@ function ClientProgress() {
 
           {/* Coach Notes */}
           {ficha.notas_entrenador && (
-            <div className="bg-[var(--color-bg-base)] p-3 rounded-xl shadow-neu-pressed text-xs">
+            <div className="bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] p-3 rounded-xl shadow-neu-pressed text-xs">
               <span className="font-bold text-[var(--color-accent-blue)] block mb-1 text-[11px] uppercase tracking-wider">
                 Pauta del Entrenador:
               </span>
@@ -1909,55 +2105,92 @@ function ClientProgress() {
             </div>
           )}
         </NeuCard>
+      ) : (
+        <NeuCard className="p-5 text-center flex flex-col items-center gap-2">
+          <Scale className="w-8 h-8 text-amber-500 opacity-75" />
+          <p className="text-xs font-bold text-[var(--color-text-main)]">Aún no tienes Ficha Física registrada</p>
+          <p className="text-[11px] text-[var(--color-text-muted)] max-w-xs">
+            Cuando tu entrenador registre tus medidas iniciales, podrás consultar aquí tu evolución antropométrica.
+          </p>
+        </NeuCard>
       )}
 
-      {/* Fuerza y Rendimiento */}
+      {/* Progresión de Cargas Real */}
       <NeuCard className="p-4">
-        <h3 className="text-[var(--color-text-muted)] font-medium mb-4 text-sm">Progresión de Cargas Estimada (kg)</h3>
-        <div className="h-40 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={mockData}>
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 12 }} />
-              <YAxis
-                domain={["auto", "auto"]}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
-                width={30}
-              />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: "16px",
-                  border: "none",
-                  backgroundColor: "var(--color-bg-base)",
-                  boxShadow: "var(--neu-flat)",
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="rm"
-                stroke="var(--color-accent-blue)"
-                strokeWidth={4}
-                dot={{ r: 6, fill: "var(--color-bg-base)", strokeWidth: 3 }}
-                activeDot={{ r: 8 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+        <h3 className="text-[var(--color-text-muted)] font-medium mb-3 text-sm">Progresión Real de Cargas (kg)</h3>
+        {realChartData.length === 0 ? (
+          <div className="h-40 w-full rounded-2xl bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] flex flex-col items-center justify-center text-center px-4">
+            <BarChart3 className="w-7 h-7 text-[var(--color-text-muted)] opacity-45 mb-1.5" />
+            <p className="text-xs font-bold text-[var(--color-text-main)]">Sin pesos registrados aún</p>
+            <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+              Registra cargas en tus series para ver tu curva histórica real.
+            </p>
+          </div>
+        ) : (
+          <div className="h-40 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={realChartData}>
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                <YAxis
+                  domain={["auto", "auto"]}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                  width={34}
+                />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: "14px",
+                    border: "1px solid var(--color-border-subtle)",
+                    backgroundColor: "var(--color-surface-card)",
+                    boxShadow: "var(--neu-flat)",
+                    color: "var(--color-text-main)",
+                    fontSize: "12px",
+                  }}
+                  formatter={(value: any, _n: any, item: any) => [`${value} kg`, item?.payload?.exercise || "Carga máx"]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="rm"
+                  stroke="var(--color-accent-blue)"
+                  strokeWidth={3.5}
+                  dot={{ r: 5, fill: "var(--color-surface-card)", strokeWidth: 2.5 }}
+                  activeDot={{ r: 7 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
       </NeuCard>
 
-      <h3 className="font-bold text-[var(--color-text-main)] ml-1 mt-1 text-sm">Bienestar y Adherencia</h3>
-      <div className="flex flex-col gap-3">
-        {["Nivel de Fatiga", "Calidad de Sueño", "Estrés"].map((item, i) => (
-          <NeuCard inset key={i} className="flex justify-between items-center py-2.5 px-4 !rounded-2xl">
-            <span className="text-[var(--color-text-muted)] text-xs font-medium">{item}</span>
-            <div className="flex gap-2">
-              <div className="w-7 h-7 rounded-full shadow-neu-flat flex items-center justify-center text-xs font-bold text-[var(--color-text-main)]">
-                {8 - i}
-              </div>
-            </div>
+      <h3 className="font-bold text-[var(--color-text-main)] ml-1 mt-1 text-sm">Resumen Real de Actividad</h3>
+      <div className="flex flex-col gap-2.5">
+        <NeuCard inset className="flex justify-between items-center py-2.5 px-4 !rounded-2xl">
+          <span className="text-[var(--color-text-muted)] text-xs font-medium">Ejercicios completados</span>
+          <span className="px-3 py-1 rounded-full bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] text-xs font-bold text-[var(--color-text-main)] tabular-nums">
+            {realLogs.length}
+          </span>
+        </NeuCard>
+        <NeuCard inset className="flex justify-between items-center py-2.5 px-4 !rounded-2xl">
+          <span className="text-[var(--color-text-muted)] text-xs font-medium">Series totales registradas</span>
+          <span className="px-3 py-1 rounded-full bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] text-xs font-bold text-[var(--color-text-main)] tabular-nums">
+            {totalSeriesCount}
+          </span>
+        </NeuCard>
+        <NeuCard inset className="flex justify-between items-center py-2.5 px-4 !rounded-2xl">
+          <span className="text-[var(--color-text-muted)] text-xs font-medium">Carga máxima registrada</span>
+          <span className="px-3 py-1 rounded-full bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] text-xs font-bold text-[var(--color-accent-blue)] tabular-nums">
+            {maxLoadKg > 0 ? `${maxLoadKg} kg` : "Sin registro"}
+          </span>
+        </NeuCard>
+        {ficha?.adherencia_porcentaje !== undefined && (
+          <NeuCard inset className="flex justify-between items-center py-2.5 px-4 !rounded-2xl">
+            <span className="text-[var(--color-text-muted)] text-xs font-medium">Adherencia evaluada por coach</span>
+            <span className="px-3 py-1 rounded-full bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] text-xs font-bold text-[var(--color-accent-green)] tabular-nums">
+              {ficha.adherencia_porcentaje}%
+            </span>
           </NeuCard>
-        ))}
+        )}
       </div>
     </div>
   );
