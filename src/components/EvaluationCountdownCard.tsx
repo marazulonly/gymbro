@@ -136,11 +136,24 @@ export function EvaluationCountdownCard({
             </p>
           </div>
         ) : isPast ? (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-center">
-            <span className="text-xs font-bold block">Fecha de evaluación cumplida</span>
-            <p className="text-[11px] mt-1 text-amber-700 dark:text-amber-400">
-              Comunícate con tu entrenador para registrar tu nuevo chequeo físico y medir tus avances.
-            </p>
+          <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-center flex flex-col items-center gap-2">
+            <div>
+              <span className="text-xs font-bold block">Fecha de evaluación cumplida</span>
+              <p className="text-[11px] mt-1 text-amber-700 dark:text-amber-400">
+                Comunícate con tu entrenador para registrar tu nuevo chequeo físico y medir tus avances.
+              </p>
+            </div>
+            {buildWhatsappUrl(trainerWhatsapp, trainerName) && (
+              <a
+                href={buildWhatsappUrl(trainerWhatsapp, trainerName)!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              >
+                <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                <span>Solicitar nuevo chequeo por WhatsApp</span>
+              </a>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 pt-1">

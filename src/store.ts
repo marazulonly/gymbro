@@ -507,6 +507,20 @@ export function isAthleteFicha(
   return false;
 }
 
+function getFichaSortScore(f: FichaProgreso): number {
+  if (typeof f.updated_at_ms === 'number' && Number.isFinite(f.updated_at_ms)) {
+    return f.updated_at_ms;
+  }
+  const idTsMatch = (f.id || '').match(/_(\d{12,14})$/);
+  if (idTsMatch) {
+    const parsed = Number(idTsMatch[1]);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const dateStr = f.fecha_actualizacion || f.fecha_chequeo || f.fecha_inicio || '';
+  const ts = Date.parse(dateStr);
+  return Number.isFinite(ts) ? ts : 0;
+}
+
 export function findAthleteFicha(
   fichas: FichaProgreso[],
   athlete?: Usuario | { id?: string; dni?: string; nombre?: string } | null
@@ -516,8 +530,10 @@ export function findAthleteFicha(
   if (matches.length === 0) return undefined;
   if (matches.length === 1) return matches[0];
   return [...matches].sort((a, b) => {
-    const dateB = b.fecha_actualizacion || b.fecha_inicio || '';
-    const dateA = a.fecha_actualizacion || a.fecha_inicio || '';
+    const scoreDiff = getFichaSortScore(b) - getFichaSortScore(a);
+    if (scoreDiff !== 0) return scoreDiff;
+    const dateB = b.fecha_actualizacion || b.fecha_chequeo || b.fecha_inicio || '';
+    const dateA = a.fecha_actualizacion || a.fecha_chequeo || a.fecha_inicio || '';
     return dateB.localeCompare(dateA);
   })[0];
 }
@@ -1188,10 +1204,15 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   addFichaProgreso: async (ficha) => {
+    const stampedFicha: FichaProgreso = {
+      ...ficha,
+      updated_at_ms: ficha.updated_at_ms ?? Date.now(),
+      fecha_actualizacion: ficha.fecha_actualizacion || new Date().toISOString().split('T')[0],
+    };
     const previous = get().fichasProgreso;
-    const updated = [...previous.filter(f => f.id !== ficha.id), ficha];
+    const updated = [...previous.filter(f => f.id !== stampedFicha.id), stampedFicha];
     try {
-      await setDoc(doc(db, 'fichasProgreso', ficha.id), cleanObject(ficha));
+      await setDoc(doc(db, 'fichasProgreso', stampedFicha.id), cleanObject(stampedFicha));
       set({ fichasProgreso: updated });
       setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
     } catch (err) {
@@ -1201,12 +1222,17 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   updateFichaProgreso: async (ficha) => {
+    const stampedFicha: FichaProgreso = {
+      ...ficha,
+      updated_at_ms: ficha.updated_at_ms ?? Date.now(),
+      fecha_actualizacion: ficha.fecha_actualizacion || new Date().toISOString().split('T')[0],
+    };
     const previous = get().fichasProgreso;
-    const updated = previous.some(f => f.id === ficha.id)
-      ? previous.map(f => f.id === ficha.id ? ficha : f)
-      : [...previous, ficha];
+    const updated = previous.some(f => f.id === stampedFicha.id)
+      ? previous.map(f => f.id === stampedFicha.id ? stampedFicha : f)
+      : [...previous, stampedFicha];
     try {
-      await setDoc(doc(db, 'fichasProgreso', ficha.id), cleanObject(ficha), { merge: true });
+      await setDoc(doc(db, 'fichasProgreso', stampedFicha.id), cleanObject(stampedFicha), { merge: true });
       set({ fichasProgreso: updated });
       setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
     } catch (err) {
@@ -1230,43 +1256,27 @@ export const useStore = create<AppState>((set, get) => ({
   refreshAthleteFicha: async (athlete) => {
     if (!athlete?.id) return null;
     try {
-      const qById = query(collection(db, 'fichasProgreso'), where('id_cliente', '==', athlete.id));
-      let snap;
+      const colRef = collection(db, 'fichasProgreso');
+      let allSnap;
       try {
-        snap = await getDocsFromServer(qById);
+        allSnap = await getDocsFromServer(colRef);
       } catch {
-        snap = await getDocs(qById);
+        allSnap = await getDocs(colRef);
       }
 
-      const fetched: FichaProgreso[] = [];
-      snap.forEach((docSnap) => {
-        fetched.push({ id: docSnap.id, ...docSnap.data() } as FichaProgreso);
+      const serverFichas: FichaProgreso[] = [];
+      allSnap.forEach((docSnap) => {
+        serverFichas.push({ id: docSnap.id, ...docSnap.data() } as FichaProgreso);
       });
 
-      if (fetched.length === 0 && athlete.dni) {
-        const qByDni = query(collection(db, 'fichasProgreso'), where('dni_cliente', '==', athlete.dni.trim()));
-        try {
-          const dniSnap = await getDocsFromServer(qByDni).catch(() => getDocs(qByDni));
-          dniSnap.forEach((docSnap) => {
-            fetched.push({ id: docSnap.id, ...docSnap.data() } as FichaProgreso);
-          });
-        } catch {
-          // Ignore fallback query error
-        }
-      }
+      const merged = serverFichas.length > 0
+        ? mergeWithMock(serverFichas, mockFichasProgreso)
+        : get().fichasProgreso;
 
-      if (fetched.length > 0) {
-        const current = get().fichasProgreso;
-        const mergedMap = new Map<string, FichaProgreso>();
-        current.forEach((f) => mergedMap.set(f.id, f));
-        fetched.forEach((f) => mergedMap.set(f.id, f));
-        const merged = Array.from(mergedMap.values());
-        set({ fichasProgreso: merged });
-        setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, merged);
-        return findAthleteFicha(merged, athlete) || fetched[0];
-      }
+      set({ fichasProgreso: merged });
+      setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, merged);
 
-      return findAthleteFicha(get().fichasProgreso, athlete) || null;
+      return findAthleteFicha(merged, athlete) || null;
     } catch (err) {
       console.warn('Could not refresh athlete ficha from Firestore:', err);
       return findAthleteFicha(get().fichasProgreso, athlete) || null;
@@ -1788,9 +1798,11 @@ export function initFirestoreSync() {
         let newUIStyle = state.uiStyle;
 
         if (state.currentUser) {
+          const currentDni = (state.currentUser.dni || '').trim().toLowerCase();
           const fresh = users.find(
             (u) =>
               u.id === state.currentUser?.id ||
+              (currentDni && (u.dni || '').trim().toLowerCase() === currentDni) ||
               (isXiomaraBallon(state.currentUser) && isXiomaraBallon(u))
           );
           if (fresh) {

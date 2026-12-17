@@ -172,6 +172,7 @@ export interface FichaProgreso {
   adherencia_porcentaje?: number;
   notas_entrenador?: string;
   fecha_actualizacion?: string;
+  updated_at_ms?: number;
   foto_url?: string;
   foto_nombre?: string;
 }

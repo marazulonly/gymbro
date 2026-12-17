@@ -38,11 +38,13 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
     ejerciciosRutina, 
     clearAthleteRoutines, 
     addFichaProgreso, 
-    updateFichaProgreso 
+    updateFichaProgreso,
+    refreshAthleteFicha
   } = useStore();
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [expiredCheckinHint, setExpiredCheckinHint] = useState<string | null>(null);
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
   const [isClearingRoutines, setIsClearingRoutines] = useState(false);
   const [clearSuccessMsg, setClearSuccessMsg] = useState<string | null>(null);
@@ -73,53 +75,75 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
 
   const existingFicha = findAthleteFicha(fichasProgreso, athlete);
 
+  const getFutureDateStr = (daysAhead: number) =>
+    new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+
+  const loadFromFicha = (ficha: FichaProgreso | undefined) => {
+    const today = new Date().toISOString().split("T")[0];
+    const nextCheck = getFutureDateStr(14);
+    if (ficha) {
+      setFechaInicio(ficha.fecha_inicio || today);
+      const isExistingExpired = !!ficha.fecha_chequeo && ficha.fecha_chequeo < today;
+      if (isExistingExpired) {
+        setFechaChequeo(nextCheck);
+        setExpiredCheckinHint(
+          `El chequeo anterior (${ficha.fecha_chequeo}) ya venció. Se propuso automáticamente +14 días (${nextCheck}) para reactivar la cuenta regresiva del atleta.`
+        );
+      } else {
+        setFechaChequeo(ficha.fecha_chequeo || nextCheck);
+        setExpiredCheckinHint(null);
+      }
+      setPesoKg(ficha.peso_kg ? String(ficha.peso_kg) : "");
+      setAlturaCm(ficha.altura_cm ? String(ficha.altura_cm) : "");
+      setGrasaPorcentaje(ficha.grasa_porcentaje ? String(ficha.grasa_porcentaje) : "");
+      setMusculoPorcentaje(ficha.musculo_porcentaje ? String(ficha.musculo_porcentaje) : "");
+      setPechoCm(ficha.pecho_cm ? String(ficha.pecho_cm) : "");
+      setCinturaCm(ficha.cintura_cm ? String(ficha.cintura_cm) : "");
+      setCaderaCm(ficha.cadera_cm ? String(ficha.cadera_cm) : "");
+      setBrazoCm(ficha.brazo_cm ? String(ficha.brazo_cm) : "");
+      setMusloCm(ficha.muslo_cm ? String(ficha.muslo_cm) : "");
+      setPantorrillaCm(ficha.pantorrilla_cm ? String(ficha.pantorrilla_cm) : "");
+      setObjetivo(ficha.objetivo_principal || "Pérdida de grasa y tonificación");
+      setNivel(ficha.nivel || "Intermedio");
+      setAdherencia(ficha.adherencia_porcentaje ? String(ficha.adherencia_porcentaje) : "95");
+      setNotas(ficha.notas_entrenador || "");
+      setFotoUrl(ficha.foto_url || null);
+      setFotoNombre(ficha.foto_nombre || null);
+    } else {
+      // Defaults limpios (sin datos ficticios pre-cargados)
+      setFechaInicio(today);
+      setFechaChequeo(nextCheck);
+      setExpiredCheckinHint(null);
+      setPesoKg("");
+      setAlturaCm("");
+      setGrasaPorcentaje("");
+      setMusculoPorcentaje("");
+      setPechoCm("");
+      setCinturaCm("");
+      setCaderaCm("");
+      setBrazoCm("");
+      setMusloCm("");
+      setPantorrillaCm("");
+      setObjetivo("");
+      setNivel("Intermedio");
+      setAdherencia("");
+      setNotas("");
+      setFotoUrl(null);
+      setFotoNombre(null);
+    }
+  };
+
   useEffect(() => {
     if (athlete && isOpen) {
-      if (existingFicha) {
-        setFechaInicio(existingFicha.fecha_inicio || "");
-        setFechaChequeo(existingFicha.fecha_chequeo || "");
-        setPesoKg(existingFicha.peso_kg ? String(existingFicha.peso_kg) : "");
-        setAlturaCm(existingFicha.altura_cm ? String(existingFicha.altura_cm) : "");
-        setGrasaPorcentaje(existingFicha.grasa_porcentaje ? String(existingFicha.grasa_porcentaje) : "");
-        setMusculoPorcentaje(existingFicha.musculo_porcentaje ? String(existingFicha.musculo_porcentaje) : "");
-        setPechoCm(existingFicha.pecho_cm ? String(existingFicha.pecho_cm) : "");
-        setCinturaCm(existingFicha.cintura_cm ? String(existingFicha.cintura_cm) : "");
-        setCaderaCm(existingFicha.cadera_cm ? String(existingFicha.cadera_cm) : "");
-        setBrazoCm(existingFicha.brazo_cm ? String(existingFicha.brazo_cm) : "");
-        setMusloCm(existingFicha.muslo_cm ? String(existingFicha.muslo_cm) : "");
-        setPantorrillaCm(existingFicha.pantorrilla_cm ? String(existingFicha.pantorrilla_cm) : "");
-        setObjetivo(existingFicha.objetivo_principal || "Pérdida de grasa y tonificación");
-        setNivel(existingFicha.nivel || "Intermedio");
-        setAdherencia(existingFicha.adherencia_porcentaje ? String(existingFicha.adherencia_porcentaje) : "95");
-        setNotas(existingFicha.notas_entrenador || "");
-        setFotoUrl(existingFicha.foto_url || null);
-        setFotoNombre(existingFicha.foto_nombre || null);
-      } else {
-        // Defaults limpios (sin datos ficticios pre-cargados)
-        const today = new Date().toISOString().split("T")[0];
-        const nextCheck = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-        setFechaInicio(today);
-        setFechaChequeo(nextCheck);
-        setPesoKg("");
-        setAlturaCm("");
-        setGrasaPorcentaje("");
-        setMusculoPorcentaje("");
-        setPechoCm("");
-        setCinturaCm("");
-        setCaderaCm("");
-        setBrazoCm("");
-        setMusloCm("");
-        setPantorrillaCm("");
-        setObjetivo("");
-        setNivel("Intermedio");
-        setAdherencia("");
-        setNotas("");
-        setFotoUrl(null);
-        setFotoNombre(null);
-      }
+      loadFromFicha(existingFicha);
       setSavedSuccess(false);
       setIsSaving(false);
       setFormError("");
+      refreshAthleteFicha(athlete).then((serverFicha) => {
+        if (serverFicha && (!existingFicha || (serverFicha.updated_at_ms || 0) > (existingFicha.updated_at_ms || 0))) {
+          loadFromFicha(serverFicha);
+        }
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athlete?.id, isOpen]);
@@ -231,6 +255,7 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
       foto_url: fotoUrl || undefined,
       foto_nombre: fotoNombre || undefined,
       fecha_actualizacion: new Date().toISOString().split("T")[0],
+      updated_at_ms: Date.now(),
     };
 
     setIsSaving(true);
@@ -341,9 +366,35 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
                   label="Próximo Chequeo"
                   type="date"
                   value={fechaChequeo}
-                  onChange={(e) => setFechaChequeo(e.target.value)}
+                  onChange={(e) => {
+                    setFechaChequeo(e.target.value);
+                    setExpiredCheckinHint(null);
+                  }}
                   required
                 />
+              </div>
+
+              {expiredCheckinHint && (
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                  {expiredCheckinHint}
+                </div>
+              )}
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-semibold text-[var(--color-text-muted)] mr-1">Programar próximo chequeo:</span>
+                {[7, 14, 30, 60].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => {
+                      setFechaChequeo(getFutureDateStr(d));
+                      setExpiredCheckinHint(null);
+                    }}
+                    className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[var(--color-surface-inset)] border border-[var(--color-border-subtle)] text-[var(--color-accent-blue)] hover:opacity-80 cursor-pointer"
+                  >
+                    +{d}d
+                  </button>
+                ))}
               </div>
 
               {/* Countdown badge */}

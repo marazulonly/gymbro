@@ -83,7 +83,7 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
   const hasFichaInicial = !!ficha;
 
   useEffect(() => {
-    if (currentUser?.id && !ficha) {
+    if (currentUser?.id) {
       refreshAthleteFicha(currentUser);
     }
   }, [currentUser?.id]);
@@ -687,7 +687,7 @@ function LiveWorkout({
   const hasFichaInicial = !!ficha;
 
   useEffect(() => {
-    if (currentUser?.id && !ficha) {
+    if (currentUser?.id) {
       refreshAthleteFicha(currentUser);
     }
   }, [currentUser?.id]);
@@ -1930,7 +1930,7 @@ function ClientProgress() {
   const ficha = findAthleteFicha(fichasProgreso, currentUser);
 
   useEffect(() => {
-    if (currentUser?.id && !ficha) {
+    if (currentUser?.id) {
       refreshAthleteFicha(currentUser);
     }
   }, [currentUser?.id]);
