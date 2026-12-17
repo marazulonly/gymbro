@@ -1402,6 +1402,8 @@ function RoutineManager({
   const [viewMode, setViewMode] = useState<"gestionar" | "progreso">(initialViewMode);
   const [progressModalAthlete, setProgressModalAthlete] = useState<Usuario | null>(null);
   const [accessModalAthlete, setAccessModalAthlete] = useState<Usuario | null>(null);
+  const [isQuickAccessOpen, setIsQuickAccessOpen] = useState(false);
+  const [isAthleteDropdownOpen, setIsAthleteDropdownOpen] = useState(false);
   const [subscriptionModalAthlete, setSubscriptionModalAthlete] = useState<Usuario | null>(null);
   const [isClearAthleteRoutinesOpen, setIsClearAthleteRoutinesOpen] = useState(false);
   const [isClearingAthleteRoutines, setIsClearingAthleteRoutines] = useState(false);
@@ -2234,101 +2236,164 @@ function RoutineManager({
           <h2 className="text-2xl font-bold text-[var(--color-text-main)]">Rutinas</h2>
           <span className="text-xs text-[var(--color-text-muted)] hidden sm:inline">Asignación y edición de ejercicios por atleta</span>
         </div>
-        <NeuButton
-          className="px-3 py-1.5 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1.5"
-          onClick={startCreateRoutine}
-        >
-          <Plus className="w-4 h-4" />
-          Nueva Rutina
-        </NeuButton>
       </div>
 
-      {/* Athlete Selector with Search & Horizontal Pills */}
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
-          <span className="text-xs font-semibold text-[var(--color-text-muted)]">Seleccionar Atleta ({athletes.length})</span>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
-            <input
-              type="text"
-              value={routineAthleteSearch}
-              onChange={(e) => setRoutineAthleteSearch(e.target.value)}
-              placeholder="Filtrar atleta..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-[var(--color-bg-base)] shadow-neu-pressed text-xs text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-blue)]"
-            />
-            {routineAthleteSearch && (
-              <button
-                type="button"
-                onClick={() => setRoutineAthleteSearch("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                aria-label="Limpiar filtro"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+      {/* Athlete Filter Search (with on-demand dropdown results when searching/focused) */}
+      <div className="relative">
+        <div className="relative w-full">
+          <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] pointer-events-none" />
+          <input
+            type="text"
+            value={routineAthleteSearch}
+            onFocus={() => setIsAthleteDropdownOpen(true)}
+            onBlur={() => setTimeout(() => setIsAthleteDropdownOpen(false), 180)}
+            onChange={(e) => {
+              setRoutineAthleteSearch(e.target.value);
+              setIsAthleteDropdownOpen(true);
+            }}
+            placeholder="Filtrar atleta..."
+            className="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-[var(--color-bg-base)] shadow-neu-pressed text-xs text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-blue)]/40"
+          />
+          {routineAthleteSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setRoutineAthleteSearch("");
+                setIsAthleteDropdownOpen(false);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
+              aria-label="Limpiar filtro"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {athletes
-            .filter((a) => {
+
+        {(isAthleteDropdownOpen || routineAthleteSearch.trim().length > 0) && (
+          <div className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] rounded-2xl shadow-xl p-1.5 max-h-60 overflow-y-auto flex flex-col gap-1">
+            {athletes
+              .filter((a) => {
+                if (!routineAthleteSearch.trim()) return true;
+                const q = routineAthleteSearch.toLowerCase().trim();
+                return a.nombre.toLowerCase().includes(q) || (a.dni || "").toLowerCase().includes(q);
+              })
+              .map((a) => {
+                const count = rutinas.filter((r) => isAthleteRoutine(r, a)).length;
+                const isSelected = effectiveAthleteId === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      onSelectAthlete(a.id);
+                      setRoutineAthleteSearch("");
+                      setIsAthleteDropdownOpen(false);
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 text-left ${
+                      isSelected
+                        ? "bg-[var(--color-accent-blue)]/12 text-[var(--color-accent-blue)]"
+                        : "text-[var(--color-text-main)] hover:bg-[var(--color-surface-inset)]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                          isSelected
+                            ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)]"
+                            : "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-text-muted)]"
+                        }`}
+                      >
+                        {a.nombre.charAt(0)}
+                      </div>
+                      <span className="truncate">{a.nombre}</span>
+                    </div>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--color-surface-inset)] text-[var(--color-text-muted)] tabular-nums shrink-0">
+                      {count}d
+                    </span>
+                  </button>
+                );
+              })}
+            {athletes.filter((a) => {
               if (!routineAthleteSearch.trim()) return true;
               const q = routineAthleteSearch.toLowerCase().trim();
               return a.nombre.toLowerCase().includes(q) || (a.dni || "").toLowerCase().includes(q);
-            })
-            .map((a) => {
-              const count = rutinas.filter((r) => isAthleteRoutine(r, a)).length;
-              const isSelected = effectiveAthleteId === a.id;
-              return (
-                <button
-                  key={a.id}
-                  onClick={() => onSelectAthlete(a.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
-                    isSelected
-                      ? "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-accent-blue)] ring-1 ring-[var(--color-accent-blue)]/40"
-                      : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)]"
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                    isSelected ? "bg-[var(--color-accent-blue)] text-[var(--color-accent-contrast)]" : "bg-[var(--color-bg-base)] shadow-neu-pressed text-[var(--color-text-muted)]"
-                  }`}>
-                    {a.nombre.charAt(0)}
-                  </div>
-                  <span>{a.nombre}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-md tabular-nums ${
-                    count > 0 ? "bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]" : "bg-[var(--color-surface-inset)] text-[var(--color-text-muted)]"
-                  }`}>
-                    {count}d
-                  </span>
-                </button>
-              );
-            })}
-        </div>
+            }).length === 0 && (
+              <div className="py-3 text-center text-xs text-[var(--color-text-muted)]">
+                No se encontraron atletas
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Selected Athlete Banner & Actions */}
       <NeuCard className="p-3.5 flex flex-col gap-3">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full shadow-neu-pressed flex items-center justify-center font-bold text-[var(--color-accent-blue)]">
+        <div className="flex justify-between items-center gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-full shadow-neu-pressed flex items-center justify-center font-bold text-[var(--color-accent-blue)] shrink-0">
               {currentAthlete?.nombre.charAt(0)}
             </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-sm text-[var(--color-text-main)]">{currentAthlete?.nombre}</span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-bold text-sm text-[var(--color-text-main)] truncate">{currentAthlete?.nombre}</span>
               <span className="text-[10px] text-[var(--color-text-muted)]">
                 <span className="hidden sm:inline">DNI: {currentAthlete?.dni} • </span>{athleteRoutines.length} sesiones programadas
               </span>
             </div>
           </div>
 
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-              currentAthlete?.estado_suscripcion === "inactivo"
-                ? "bg-red-100 text-red-600"
-                : "bg-emerald-100 text-emerald-700"
-            }`}
-          >
-            {currentAthlete?.estado_suscripcion === "inactivo" ? "Inactivo" : "Activo"}
-          </span>
+          {currentAthlete && (() => {
+            const semaforoPago = calcularSemaforoPago(currentAthlete.suscripcion?.fecha_fin);
+            const semaforoCircleStyle =
+              semaforoPago.semaforo === "verde"
+                ? "bg-emerald-500 text-white border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.45)]"
+                : semaforoPago.semaforo === "ambar"
+                ? "bg-amber-500 text-slate-950 border-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.45)]"
+                : semaforoPago.semaforo === "rojo"
+                ? "bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.45)]"
+                : semaforoPago.semaforo === "negro"
+                ? "bg-slate-950 text-red-400 border-red-500 ring-2 ring-red-500/60"
+                : "bg-slate-400 text-white border-slate-300";
+
+            const accessLabel =
+              currentAthlete.control_acceso?.modo === "solo_hoy"
+                ? "Solo hoy"
+                : currentAthlete.control_acceso?.modo === "horario_manual"
+                ? `Manual: ${currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}`
+                : currentAthlete.control_acceso?.modo === "franja_horaria"
+                ? "Por franja horaria"
+                : "Siempre visible";
+
+            return (
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Control de Acceso Button (left, red circle position) */}
+                <button
+                  type="button"
+                  onClick={() => setIsQuickAccessOpen(true)}
+                  title={`Control de Acceso: ${accessLabel}`}
+                  aria-label={`Control de Acceso: ${accessLabel}`}
+                  className="w-9 h-9 rounded-full bg-[var(--color-surface-card)] border border-[var(--color-border-subtle)] shadow-neu-flat hover:shadow-neu-pressed active:scale-95 text-[var(--color-accent-blue)] flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <Sliders className="w-4 h-4" />
+                </button>
+
+                {/* Control de Membresía Semáforo Button (right, green circle position) */}
+                <button
+                  type="button"
+                  onClick={() => setSubscriptionModalAthlete(currentAthlete)}
+                  title={`Control de Membresía: ${semaforoPago.label}${
+                    currentAthlete.suscripcion?.fecha_fin
+                      ? ` (Vence ${currentAthlete.suscripcion.fecha_fin})`
+                      : ""
+                  }`}
+                  aria-label={`Control de Membresía: ${semaforoPago.label}`}
+                  className={`w-9 h-9 rounded-full border flex items-center justify-center active:scale-95 transition-all cursor-pointer ${semaforoCircleStyle}`}
+                >
+                  <CreditCard className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Quick action buttons for athlete */}
@@ -2372,211 +2437,6 @@ function RoutineManager({
           )}
         </div>
       </NeuCard>
-
-      {/* Control de Membresía y Control de Acceso (visibles en móvil y lado a lado en desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {currentAthlete && (() => {
-          const semaforoPago = calcularSemaforoPago(currentAthlete.suscripcion?.fecha_fin);
-          return (
-            <NeuCard className="flex p-3.5 flex-col gap-2.5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
-                    <CreditCard className="w-4 h-4" />
-                  </div>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Membresía</h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border flex items-center gap-1.5 ${semaforoPago.badgeBg} ${semaforoPago.badgeText} ${semaforoPago.badgeBorder}`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${semaforoPago.dotColor}`} />
-                        <span>{semaforoPago.label}</span>
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-[var(--color-text-muted)] tabular-nums">
-                      {currentAthlete.suscripcion?.nombre_plan ? (
-                        <>Plan: <strong className="text-[var(--color-text-main)]">{currentAthlete.suscripcion.nombre_plan}</strong> • </>
-                      ) : (
-                        <span className="italic">Sin plan asignado • </span>
-                      )}
-                      Vence:{" "}
-                      <strong className="text-[var(--color-text-main)]">
-                        {currentAthlete.suscripcion?.fecha_fin || "No definida"}
-                      </strong>{" "}
-                      ({semaforoPago.diasDiferencia > 0 ? `${semaforoPago.diasDiferencia} días restantes` : semaforoPago.diasDiferencia === 0 ? 'Vence hoy' : `${Math.abs(semaforoPago.diasDiferencia)} días de mora`})
-                    </span>
-                  </div>
-                </div>
-
-                <NeuButton
-                  className="px-3 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1.5 h-8 shadow-neu-flat"
-                  onClick={() => setSubscriptionModalAthlete(currentAthlete)}
-                  title="Gestionar membresía, pagos y planes del atleta"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Suscripción</span>
-                </NeuButton>
-              </div>
-
-              {/* Aviso de bloqueo si semáforo está en Negro */}
-              {semaforoPago.bloqueado && (
-                <div className="p-2.5 rounded-xl bg-slate-950 text-white text-xs flex items-center gap-2.5 border border-red-500/40 shadow-sm">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shrink-0" />
-                  <span className="flex-1 font-medium text-[11px] leading-snug">
-                    <strong className="text-red-400">Acceso restringido:</strong> El atleta supera los 2 días de mora. Sus rutinas permanecen bloqueadas hasta regularizar su pago.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSubscriptionModalAthlete(currentAthlete)}
-                    className="px-2.5 py-1 text-[11px] font-bold bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg shrink-0 transition-colors"
-                  >
-                    Registrar Pago
-                  </button>
-                </div>
-              )}
-            </NeuCard>
-          );
-        })()}
-
-        {/* Control de Acceso a Rutinas Card */}
-        {currentAthlete && (
-          <NeuCard className="flex p-3.5 flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
-                  <Sliders className="w-4 h-4" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xs font-bold text-[var(--color-text-main)]">Control de Acceso</h3>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--color-accent-blue)]/10 text-[var(--color-accent-blue)]">
-                      {currentAthlete.control_acceso?.modo === "solo_hoy"
-                        ? "Solo hoy"
-                        : currentAthlete.control_acceso?.modo === "horario_manual"
-                        ? `Manual: ${currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}`
-                        : currentAthlete.control_acceso?.modo === "franja_horaria"
-                        ? "Por franja horaria"
-                        : "Siempre visible"}
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-[var(--color-text-muted)] truncate">
-                    Visibilidad de rutinas para {currentAthlete.nombre}
-                  </span>
-                </div>
-              </div>
-
-              <NeuButton
-                className="px-2.5 py-1 text-xs text-[var(--color-accent-blue)] font-bold flex items-center gap-1 h-8 shrink-0"
-                onClick={() => setAccessModalAthlete(currentAthlete)}
-              >
-                <span>Detalles</span>
-              </NeuButton>
-            </div>
-
-            {/* 4 Access Modes Exclusive Selector Buttons */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
-              {/* 1. Siempre visible */}
-              <button
-                type="button"
-                onClick={() => handleQuickSetMode("siempre_visible")}
-                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                  (currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible"
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold">1. Siempre</span>
-                  {(currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible" && (
-                    <Check className="w-3 h-3 text-emerald-500 stroke-[3]" />
-                  )}
-                </div>
-                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Acceso total</span>
-              </button>
-
-              {/* 2. Solo hoy */}
-              <button
-                type="button"
-                onClick={() => handleQuickSetMode("solo_hoy")}
-                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                  currentAthlete.control_acceso?.modo === "solo_hoy"
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-blue-500/40 text-blue-600 dark:text-blue-400"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold">2. Solo hoy</span>
-                  {currentAthlete.control_acceso?.modo === "solo_hoy" && (
-                    <Check className="w-3 h-3 text-blue-500 stroke-[3]" />
-                  )}
-                </div>
-                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Solo fecha actual</span>
-              </button>
-
-              {/* 3. Horario manual */}
-              <div
-                className={`p-2 rounded-xl text-left flex flex-col gap-1 transition-all ${
-                  currentAthlete.control_acceso?.modo === "horario_manual"
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-amber-500/40 text-amber-600 dark:text-amber-400"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                }`}
-              >
-                <div
-                  className="flex items-center justify-between cursor-pointer"
-                  onClick={() => handleQuickSetMode("horario_manual")}
-                >
-                  <span className="text-[11px] font-bold">3. Manual</span>
-                  {currentAthlete.control_acceso?.modo === "horario_manual" && (
-                    <Check className="w-3 h-3 text-amber-500 stroke-[3]" />
-                  )}
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] text-[var(--color-text-muted)]">
-                    {currentAthlete.control_acceso?.manual_activo !== false ? "Activo" : "Pausado"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleManual();
-                    }}
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full transition-all ${
-                      currentAthlete.control_acceso?.manual_activo !== false
-                        ? "bg-emerald-500 text-white shadow-sm"
-                        : "bg-red-500 text-white shadow-sm"
-                    }`}
-                  >
-                    {currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}
-                  </button>
-                </div>
-              </div>
-
-              {/* 4. Por franja horaria */}
-              <button
-                type="button"
-                onClick={() => {
-                  handleQuickSetMode("franja_horaria");
-                  setAccessModalAthlete(currentAthlete);
-                }}
-                className={`p-2 rounded-xl text-left flex flex-col gap-0.5 transition-all ${
-                  currentAthlete.control_acceso?.modo === "franja_horaria"
-                    ? "bg-[var(--color-bg-base)] shadow-neu-pressed border-2 border-purple-500/40 text-purple-600 dark:text-purple-400"
-                    : "bg-[var(--color-bg-base)] shadow-neu-flat text-[var(--color-text-muted)] hover:text-[var(--color-text-main)]"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold">4. Franja</span>
-                  {currentAthlete.control_acceso?.modo === "franja_horaria" && (
-                    <Check className="w-3 h-3 text-purple-500 stroke-[3]" />
-                  )}
-                </div>
-                <span className="text-[9px] text-[var(--color-text-muted)] leading-tight">Días y horas</span>
-              </button>
-            </div>
-          </NeuCard>
-        )}
-      </div>
 
       {/* View Mode Switcher: Rutinas vs Vista "Tu Progreso" */}
       <div className="flex bg-[var(--color-bg-base)] p-1 rounded-2xl shadow-neu-pressed">
@@ -3342,6 +3202,179 @@ function RoutineManager({
         athlete={accessModalAthlete}
         onClose={() => setAccessModalAthlete(null)}
       />
+
+      {/* Quick Control de Acceso Options Modal triggered from Athlete Header Icon */}
+      <AnimatePresence>
+        {isQuickAccessOpen && currentAthlete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsQuickAccessOpen(false)}
+            className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 10 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[var(--color-bg-base)] border border-[var(--color-border-subtle)] rounded-3xl p-5 w-full max-w-md shadow-2xl flex flex-col gap-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl shadow-neu-pressed flex items-center justify-center text-[var(--color-accent-blue)] shrink-0">
+                    <Sliders className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-[var(--color-text-main)] truncate">
+                      Control de Acceso
+                    </h3>
+                    <p className="text-[11px] text-[var(--color-text-muted)] truncate">
+                      Visibilidad de rutinas para {currentAthlete.nombre}
+                    </p>
+                  </div>
+                </div>
+                <NeuButton
+                  variant="circle"
+                  className="w-8 h-8 shadow-neu-flat shrink-0"
+                  onClick={() => setIsQuickAccessOpen(false)}
+                  aria-label="Cerrar opciones de control de acceso"
+                >
+                  <X className="w-4 h-4 text-[var(--color-text-main)]" />
+                </NeuButton>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {/* 1. Siempre visible */}
+                <button
+                  type="button"
+                  onClick={() => handleQuickSetMode("siempre_visible")}
+                  className={`p-3 rounded-2xl text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                    (currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible"
+                      ? "bg-[var(--color-surface-inset)] shadow-neu-pressed border-2 border-emerald-500/50 text-emerald-600 dark:text-emerald-400"
+                      : "bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] text-[var(--color-text-main)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">1. Siempre</span>
+                    {(currentAthlete.control_acceso?.modo || "siempre_visible") === "siempre_visible" && (
+                      <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-[var(--color-text-muted)] leading-tight">
+                    Acceso total
+                  </span>
+                </button>
+
+                {/* 2. Solo hoy */}
+                <button
+                  type="button"
+                  onClick={() => handleQuickSetMode("solo_hoy")}
+                  className={`p-3 rounded-2xl text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                    currentAthlete.control_acceso?.modo === "solo_hoy"
+                      ? "bg-[var(--color-surface-inset)] shadow-neu-pressed border-2 border-blue-500/50 text-blue-600 dark:text-blue-400"
+                      : "bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] text-[var(--color-text-main)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">2. Solo hoy</span>
+                    {currentAthlete.control_acceso?.modo === "solo_hoy" && (
+                      <Check className="w-3.5 h-3.5 text-blue-500 stroke-[3]" />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-[var(--color-text-muted)] leading-tight">
+                    Solo fecha actual
+                  </span>
+                </button>
+
+                {/* 3. Horario manual */}
+                <div
+                  className={`p-3 rounded-2xl text-left flex flex-col gap-1.5 transition-all ${
+                    currentAthlete.control_acceso?.modo === "horario_manual"
+                      ? "bg-[var(--color-surface-inset)] shadow-neu-pressed border-2 border-amber-500/50 text-amber-600 dark:text-amber-400"
+                      : "bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] text-[var(--color-text-main)]"
+                  }`}
+                >
+                  <div
+                    className="flex items-center justify-between cursor-pointer"
+                    onClick={() => handleQuickSetMode("horario_manual")}
+                  >
+                    <span className="text-xs font-bold">3. Manual</span>
+                    {currentAthlete.control_acceso?.modo === "horario_manual" && (
+                      <Check className="w-3.5 h-3.5 text-amber-500 stroke-[3]" />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-[var(--color-text-muted)]">
+                      {currentAthlete.control_acceso?.manual_activo !== false ? "Activo" : "Pausado"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleManual();
+                      }}
+                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full transition-all cursor-pointer ${
+                        currentAthlete.control_acceso?.manual_activo !== false
+                          ? "bg-emerald-500 text-white shadow-sm"
+                          : "bg-red-500 text-white shadow-sm"
+                      }`}
+                    >
+                      {currentAthlete.control_acceso?.manual_activo !== false ? "ON" : "OFF"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4. Por franja horaria */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleQuickSetMode("franja_horaria");
+                    setIsQuickAccessOpen(false);
+                    setAccessModalAthlete(currentAthlete);
+                  }}
+                  className={`p-3 rounded-2xl text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                    currentAthlete.control_acceso?.modo === "franja_horaria"
+                      ? "bg-[var(--color-surface-inset)] shadow-neu-pressed border-2 border-purple-500/50 text-purple-600 dark:text-purple-400"
+                      : "bg-[var(--color-surface-card)] shadow-neu-flat border border-[var(--color-border-subtle)] text-[var(--color-text-main)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold">4. Franja</span>
+                    {currentAthlete.control_acceso?.modo === "franja_horaria" && (
+                      <Check className="w-3.5 h-3.5 text-purple-500 stroke-[3]" />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-[var(--color-text-muted)] leading-tight">
+                    Días y horas
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <NeuButton
+                  type="button"
+                  variant="primary"
+                  className="flex-1 h-10 text-xs"
+                  onClick={() => {
+                    setIsQuickAccessOpen(false);
+                    setAccessModalAthlete(currentAthlete);
+                  }}
+                >
+                  Configuración Avanzada
+                </NeuButton>
+                <NeuButton
+                  type="button"
+                  className="px-4 h-10 text-xs font-semibold text-[var(--color-text-main)]"
+                  onClick={() => setIsQuickAccessOpen(false)}
+                >
+                  Cerrar
+                </NeuButton>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AthleteSubscriptionModal
         isOpen={!!subscriptionModalAthlete}
