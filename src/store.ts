@@ -7,6 +7,7 @@ import {
   onSnapshot, 
   writeBatch,
   getDocs,
+  getDocsFromServer,
   query,
   where
 } from 'firebase/firestore';
@@ -75,6 +76,7 @@ interface AppState {
   addFichaProgreso: (ficha: FichaProgreso) => Promise<void>;
   updateFichaProgreso: (ficha: FichaProgreso) => Promise<void>;
   deleteFichaProgreso: (id: string) => Promise<void>;
+  refreshAthleteFicha: (athlete: Usuario) => Promise<FichaProgreso | null>;
   assignBasePlanToAthlete: (athleteId: string, trainerId: string) => Promise<void>;
   copyRoutinesToAthlete: (sourceAthleteId: string, targetAthleteId: string, trainerId: string) => Promise<void>;
   ejerciciosRealizados: EjercicioRealizadoLog[];
@@ -113,15 +115,16 @@ interface AppState {
 
 function cleanObject<T>(obj: T): T {
   if (obj === null || obj === undefined) return obj;
+  if (typeof obj === 'number' && !Number.isFinite(obj)) return undefined as unknown as T;
   if (Array.isArray(obj)) {
     return obj
-      .filter((item) => item !== undefined)
+      .filter((item) => item !== undefined && !(typeof item === 'number' && !Number.isFinite(item)))
       .map((item) => (item !== null && typeof item === 'object' ? cleanObject(item) : item)) as unknown as T;
   }
   if (typeof obj === 'object') {
     const result: any = {};
     for (const [key, value] of Object.entries(obj as Record<string, any>)) {
-      if (value !== undefined) {
+      if (value !== undefined && !(typeof value === 'number' && !Number.isFinite(value))) {
         if (value !== null && typeof value === 'object') {
           result[key] = cleanObject(value);
         } else {
@@ -482,6 +485,43 @@ export function isAthleteRoutine(
   return false;
 }
 
+export function isAthleteFicha(
+  f: FichaProgreso,
+  athlete?: Usuario | { id?: string; dni?: string; nombre?: string } | null
+): boolean {
+  if (!f || !athlete) return false;
+  const athleteId = (athlete.id || '').trim();
+  const athleteDni = (athlete.dni || '').trim().toLowerCase();
+  const fichaClientId = (f.id_cliente || '').trim();
+  const fichaClientDni = (f.dni_cliente || '').trim().toLowerCase();
+
+  if (athleteId && fichaClientId === athleteId) return true;
+  if (athleteDni && fichaClientId.toLowerCase() === athleteDni) return true;
+  if (athleteDni && fichaClientDni && fichaClientDni === athleteDni) return true;
+  if (
+    isXiomaraBallon(athlete) &&
+    (fichaClientId === 'u1' || fichaClientId === 'xb-9988-fit' || fichaClientId === 'cliente1')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function findAthleteFicha(
+  fichas: FichaProgreso[],
+  athlete?: Usuario | { id?: string; dni?: string; nombre?: string } | null
+): FichaProgreso | undefined {
+  if (!fichas || fichas.length === 0 || !athlete) return undefined;
+  const matches = fichas.filter((f) => isAthleteFicha(f, athlete));
+  if (matches.length === 0) return undefined;
+  if (matches.length === 1) return matches[0];
+  return [...matches].sort((a, b) => {
+    const dateB = b.fecha_actualizacion || b.fecha_inicio || '';
+    const dateA = a.fecha_actualizacion || a.fecha_inicio || '';
+    return dateB.localeCompare(dateA);
+  })[0];
+}
+
 export function getClientRoutines(rutinas: Rutina[], currentUser?: Usuario | null): Rutina[] {
   if (!rutinas || rutinas.length === 0) return [];
   if (!currentUser) return rutinas;
@@ -700,6 +740,15 @@ export const useStore = create<AppState>((set, get) => ({
         themeMode: userTheme,
         uiStyle: userUIStyle
       });
+
+      // Refresh this athlete's progress sheet directly from Firestore so stale cache never blocks training
+      if (user.rol === 'cliente') {
+        try {
+          await get().refreshAthleteFicha(user);
+        } catch {
+          // Non-blocking fallback to listener
+        }
+      }
 
       // Start tracking web usage for athlete or trainer
       startWebUsageTracker(user);
@@ -1139,24 +1188,30 @@ export const useStore = create<AppState>((set, get) => ({
   },
 
   addFichaProgreso: async (ficha) => {
-    const updated = [...get().fichasProgreso.filter(f => f.id !== ficha.id), ficha];
-    set({ fichasProgreso: updated });
-    setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
+    const previous = get().fichasProgreso;
+    const updated = [...previous.filter(f => f.id !== ficha.id), ficha];
     try {
       await setDoc(doc(db, 'fichasProgreso', ficha.id), cleanObject(ficha));
+      set({ fichasProgreso: updated });
+      setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
     } catch (err) {
       console.error('Error adding ficha progreso to Firestore:', err);
+      throw err;
     }
   },
 
   updateFichaProgreso: async (ficha) => {
-    const updated = get().fichasProgreso.map(f => f.id === ficha.id ? ficha : f);
-    set({ fichasProgreso: updated });
-    setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
+    const previous = get().fichasProgreso;
+    const updated = previous.some(f => f.id === ficha.id)
+      ? previous.map(f => f.id === ficha.id ? ficha : f)
+      : [...previous, ficha];
     try {
       await setDoc(doc(db, 'fichasProgreso', ficha.id), cleanObject(ficha), { merge: true });
+      set({ fichasProgreso: updated });
+      setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, updated);
     } catch (err) {
       console.error('Error updating ficha progreso in Firestore:', err);
+      throw err;
     }
   },
 
@@ -1168,6 +1223,53 @@ export const useStore = create<AppState>((set, get) => ({
       await deleteDoc(doc(db, 'fichasProgreso', id));
     } catch (err) {
       console.error('Error deleting ficha progreso from Firestore:', err);
+      throw err;
+    }
+  },
+
+  refreshAthleteFicha: async (athlete) => {
+    if (!athlete?.id) return null;
+    try {
+      const qById = query(collection(db, 'fichasProgreso'), where('id_cliente', '==', athlete.id));
+      let snap;
+      try {
+        snap = await getDocsFromServer(qById);
+      } catch {
+        snap = await getDocs(qById);
+      }
+
+      const fetched: FichaProgreso[] = [];
+      snap.forEach((docSnap) => {
+        fetched.push({ id: docSnap.id, ...docSnap.data() } as FichaProgreso);
+      });
+
+      if (fetched.length === 0 && athlete.dni) {
+        const qByDni = query(collection(db, 'fichasProgreso'), where('dni_cliente', '==', athlete.dni.trim()));
+        try {
+          const dniSnap = await getDocsFromServer(qByDni).catch(() => getDocs(qByDni));
+          dniSnap.forEach((docSnap) => {
+            fetched.push({ id: docSnap.id, ...docSnap.data() } as FichaProgreso);
+          });
+        } catch {
+          // Ignore fallback query error
+        }
+      }
+
+      if (fetched.length > 0) {
+        const current = get().fichasProgreso;
+        const mergedMap = new Map<string, FichaProgreso>();
+        current.forEach((f) => mergedMap.set(f.id, f));
+        fetched.forEach((f) => mergedMap.set(f.id, f));
+        const merged = Array.from(mergedMap.values());
+        set({ fichasProgreso: merged });
+        setStoredItem(FICHAS_PROGRESO_STORAGE_KEY, merged);
+        return findAthleteFicha(merged, athlete) || fetched[0];
+      }
+
+      return findAthleteFicha(get().fichasProgreso, athlete) || null;
+    } catch (err) {
+      console.warn('Could not refresh athlete ficha from Firestore:', err);
+      return findAthleteFicha(get().fichasProgreso, athlete) || null;
     }
   },
 

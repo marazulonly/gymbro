@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useStore, getClientRoutines, getDiaSemanaNombre, getDiaSemanaCorto, isRutinaDescanso, isAthleteRoutine } from "@/store";
+import { useStore, getClientRoutines, getDiaSemanaNombre, getDiaSemanaCorto, isRutinaDescanso, isAthleteRoutine, findAthleteFicha } from "@/store";
 import { NeuCard } from "@/components/ui/NeuCard";
 import { NeuButton } from "@/components/ui/NeuButton";
 import { NeuInput } from "@/components/ui/NeuInput";
@@ -948,7 +948,7 @@ function AthletesList({ onManageRoutines }: { onManageRoutines: (athleteId: stri
           </div>
         ) : (
           displayedAthletes.map((athlete) => {
-            const ficha = fichasProgreso.find((f) => f.id_cliente === athlete.id);
+            const ficha = findAthleteFicha(fichasProgreso, athlete);
             const athleteRoutinesCount = rutinas.filter((r) => isAthleteRoutine(r, athlete)).length;
             const modoAcceso = athlete.control_acceso?.modo || "siempre_visible";
 
@@ -3766,7 +3766,7 @@ function CheckinsDashboard() {
           </NeuCard>
         ) : (
           athletes.map((athlete) => {
-          const ficha = fichasProgreso.find((f) => f.id_cliente === athlete.id);
+          const ficha = findAthleteFicha(fichasProgreso, athlete);
 
           let diasRestantes: number | null = null;
           if (ficha?.fecha_chequeo) {

@@ -135,6 +135,36 @@
         "usado_at": { "type": "string", "maxLength": 40 }
       },
       "required": ["token", "id_entrenador", "nombre_entrenador", "creado_timestamp", "expira_timestamp", "usado"]
+    },
+    "FichaProgreso": {
+      "title": "FichaProgreso",
+      "description": "Athlete initial and follow-up anthropometric progress sheet managed by their trainer.",
+      "type": "object",
+      "properties": {
+        "id_cliente": { "type": "string", "maxLength": 128 },
+        "dni_cliente": { "type": "string", "maxLength": 20 },
+        "id_entrenador": { "type": "string", "maxLength": 128 },
+        "fecha_inicio": { "type": "string", "maxLength": 20 },
+        "fecha_chequeo": { "type": "string", "maxLength": 20 },
+        "peso_kg": { "type": "number" },
+        "altura_cm": { "type": "number" },
+        "grasa_porcentaje": { "type": "number" },
+        "musculo_porcentaje": { "type": "number" },
+        "pecho_cm": { "type": "number" },
+        "cintura_cm": { "type": "number" },
+        "cadera_cm": { "type": "number" },
+        "brazo_cm": { "type": "number" },
+        "muslo_cm": { "type": "number" },
+        "pantorrilla_cm": { "type": "number" },
+        "objetivo_principal": { "type": "string", "maxLength": 300 },
+        "nivel": { "type": "string", "enum": ["Principiante", "Intermedio", "Avanzado"] },
+        "adherencia_porcentaje": { "type": "number" },
+        "notas_entrenador": { "type": "string", "maxLength": 2000 },
+        "foto_url": { "type": "string" },
+        "foto_nombre": { "type": "string", "maxLength": 255 },
+        "fecha_actualizacion": { "type": "string", "maxLength": 20 }
+      },
+      "required": ["id_cliente", "id_entrenador", "fecha_inicio", "fecha_chequeo", "peso_kg", "altura_cm"]
     }
   },
   "firestore": {
@@ -169,6 +199,10 @@
     "invitacionesRegistro/{invitacionId}": {
       "schema": { "$ref": "InvitacionRegistro" },
       "description": "24-hour athlete self-registration links created by trainers."
+    },
+    "fichasProgreso/{fichaId}": {
+      "schema": { "$ref": "FichaProgreso" },
+      "description": "Athlete progress sheets created by trainers and read by athletes."
     }
   }
 }

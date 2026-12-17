@@ -3,7 +3,7 @@ import { NeuCard } from "@/components/ui/NeuCard";
 import { NeuButton } from "@/components/ui/NeuButton";
 import { NeuInput } from "@/components/ui/NeuInput";
 import { Dumbbell, Check, Play, Droplets, Calendar, Scale, Clock, Activity, ChevronRight, Coffee, ArrowLeft, MoreVertical, Plus, ChevronDown, Lock, AlertCircle, MessageCircle, Minus, BarChart3 } from "lucide-react";
-import { useStore, getClientActiveRoutines, getDiaSemanaNombre, SerieLograda, EjercicioRealizadoLog } from "@/store";
+import { useStore, getClientActiveRoutines, getDiaSemanaNombre, findAthleteFicha, SerieLograda, EjercicioRealizadoLog } from "@/store";
 import { playLogradoSound } from "@/utils/audio";
 import { motion, AnimatePresence } from "motion/react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -69,7 +69,7 @@ export function ClientView({ tab, onNavigateTab }: { tab: number; onNavigateTab?
 
 
 function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) => void }) {
-  const { currentUser, usuarios, rutinas, planNutricion, ejerciciosRutina, ejercicios, uiStyle, fichasProgreso } = useStore();
+  const { currentUser, usuarios, rutinas, planNutricion, ejerciciosRutina, ejercicios, uiStyle, fichasProgreso, refreshAthleteFicha } = useStore();
   const activeRoutines = getClientActiveRoutines(rutinas, currentUser);
   const todayDay = new Date().getDay();
   const todayRoutine = activeRoutines.find((r) => r.dia_semana === todayDay);
@@ -79,8 +79,14 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
   const [blockedStatus, setBlockedStatus] = useState<RoutineAccessStatus | null>(null);
   const [missingFichaModalOpen, setMissingFichaModalOpen] = useState(false);
 
-  const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
+  const ficha = findAthleteFicha(fichasProgreso, currentUser);
   const hasFichaInicial = !!ficha;
+
+  useEffect(() => {
+    if (currentUser?.id && !ficha) {
+      refreshAthleteFicha(currentUser);
+    }
+  }, [currentUser?.id]);
   const assignedTrainer = useMemo(() => {
     if (!currentUser?.id_entrenador) return null;
     return usuarios.find((u) => u.id === currentUser.id_entrenador) || null;
@@ -96,10 +102,13 @@ function ClientHome({ onStartWorkout }: { onStartWorkout: (routineId: string) =>
   // General routine access status
   const generalAccess = checkAthleteRoutineAccess(currentUser, usuarios);
 
-  const handleTryStartWorkout = (routineId: string) => {
+  const handleTryStartWorkout = async (routineId: string) => {
     if (!hasFichaInicial) {
-      setMissingFichaModalOpen(true);
-      return;
+      const freshFicha = currentUser ? await refreshAthleteFicha(currentUser) : null;
+      if (!freshFicha) {
+        setMissingFichaModalOpen(true);
+        return;
+      }
     }
     const routine = rutinas.find((r) => r.id === routineId);
     const targetDay = routine?.dia_semana;
@@ -670,11 +679,18 @@ function LiveWorkout({
     registrarEjercicioCompleto,
     reabrirEjercicioRealizado,
     uiStyle,
-    fichasProgreso
+    fichasProgreso,
+    refreshAthleteFicha
   } = useStore();
 
-  const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
+  const ficha = findAthleteFicha(fichasProgreso, currentUser);
   const hasFichaInicial = !!ficha;
+
+  useEffect(() => {
+    if (currentUser?.id && !ficha) {
+      refreshAthleteFicha(currentUser);
+    }
+  }, [currentUser?.id]);
   const [missingFichaModalOpen, setMissingFichaModalOpen] = useState(false);
   const assignedTrainer = useMemo(() => {
     if (!currentUser?.id_entrenador) return null;
@@ -867,11 +883,14 @@ function LiveWorkout({
   };
 
   // Start training a specific exercise (either fresh or resuming from partial)
-  const handleStartExercise = (er: typeof routineExercises[0]) => {
-    // Check if coach has created initial sheet first
+  const handleStartExercise = async (er: typeof routineExercises[0]) => {
+    // Check if coach has created initial sheet first (refreshing from server if missing locally)
     if (!hasFichaInicial) {
-      setMissingFichaModalOpen(true);
-      return;
+      const freshFicha = currentUser ? await refreshAthleteFicha(currentUser) : null;
+      if (!freshFicha) {
+        setMissingFichaModalOpen(true);
+        return;
+      }
     }
 
     // Check access permission before starting
@@ -1906,9 +1925,15 @@ function LiveWorkout({
 }
 
 function ClientProgress() {
-  const { currentUser, fichasProgreso, ejerciciosRealizados } = useStore();
+  const { currentUser, fichasProgreso, ejerciciosRealizados, refreshAthleteFicha } = useStore();
   const [subTab, setSubTab] = useState<"progreso" | "ficha">("progreso");
-  const ficha = fichasProgreso.find((f) => f.id_cliente === currentUser?.id);
+  const ficha = findAthleteFicha(fichasProgreso, currentUser);
+
+  useEffect(() => {
+    if (currentUser?.id && !ficha) {
+      refreshAthleteFicha(currentUser);
+    }
+  }, [currentUser?.id]);
 
   const realLogs = useMemo(() => {
     if (!currentUser?.id) return [];

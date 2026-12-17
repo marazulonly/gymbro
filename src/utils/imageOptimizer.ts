@@ -62,12 +62,38 @@ export async function optimizeImageTo72Dpi(
         ctx.drawImage(img, 0, 0, width, height);
 
         // Convert to optimized JPEG dataUrl (equivalent to 72 DPI web resolution)
+        // Step down quality/dimensions if needed so document stays well under Firestore's 1MB limit
         const mimeType = "image/jpeg";
-        const dataUrl = canvas.toDataURL(mimeType, quality);
+        const maxBinaryBytes = 550 * 1024;
+        let currentQuality = quality;
+        let dataUrl = canvas.toDataURL(mimeType, currentQuality);
+        let base64Length = dataUrl.length - (dataUrl.indexOf(",") + 1);
+        let optimizedSize = Math.round((base64Length * 3) / 4);
 
-        // Estimate optimized size in bytes from base64 string
-        const base64Length = dataUrl.length - (dataUrl.indexOf(",") + 1);
-        const optimizedSize = Math.round((base64Length * 3) / 4);
+        while (optimizedSize > maxBinaryBytes && currentQuality > 0.35) {
+          currentQuality = Math.max(0.35, currentQuality - 0.12);
+          dataUrl = canvas.toDataURL(mimeType, currentQuality);
+          base64Length = dataUrl.length - (dataUrl.indexOf(",") + 1);
+          optimizedSize = Math.round((base64Length * 3) / 4);
+        }
+
+        if (optimizedSize > maxBinaryBytes) {
+          const shrinkRatio = Math.sqrt(maxBinaryBytes / optimizedSize) * 0.9;
+          const smallCanvas = document.createElement("canvas");
+          smallCanvas.width = Math.max(320, Math.round(width * shrinkRatio));
+          smallCanvas.height = Math.max(320, Math.round(height * shrinkRatio));
+          const smallCtx = smallCanvas.getContext("2d");
+          if (smallCtx) {
+            smallCtx.fillStyle = "#FFFFFF";
+            smallCtx.fillRect(0, 0, smallCanvas.width, smallCanvas.height);
+            smallCtx.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
+            dataUrl = smallCanvas.toDataURL(mimeType, 0.72);
+            base64Length = dataUrl.length - (dataUrl.indexOf(",") + 1);
+            optimizedSize = Math.round((base64Length * 3) / 4);
+            width = smallCanvas.width;
+            height = smallCanvas.height;
+          }
+        }
 
         resolve({
           dataUrl,

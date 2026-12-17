@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useStore, isAthleteRoutine } from "@/store";
+import { useStore, isAthleteRoutine, findAthleteFicha } from "@/store";
 import { Usuario, FichaProgreso } from "@/types";
 import { NeuCard } from "./ui/NeuCard";
 import { NeuInput } from "./ui/NeuInput";
@@ -17,7 +17,8 @@ import {
   AlertTriangle, 
   Upload, 
   Eye, 
-  Image as ImageIcon 
+  Image as ImageIcon,
+  Loader2 
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { optimizeImageTo72Dpi } from "@/utils/imageOptimizer";
@@ -40,6 +41,8 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
     updateFichaProgreso 
   } = useStore();
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
   const [isClearingRoutines, setIsClearingRoutines] = useState(false);
   const [clearSuccessMsg, setClearSuccessMsg] = useState<string | null>(null);
@@ -68,7 +71,7 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
   const [isProcessingFoto, setIsProcessingFoto] = useState(false);
   const [previewFotoUrl, setPreviewFotoUrl] = useState<string | null>(null);
 
-  const existingFicha = fichasProgreso.find((f) => f.id_cliente === athlete?.id);
+  const existingFicha = findAthleteFicha(fichasProgreso, athlete);
 
   useEffect(() => {
     if (athlete && isOpen) {
@@ -115,8 +118,11 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
         setFotoNombre(null);
       }
       setSavedSuccess(false);
+      setIsSaving(false);
+      setFormError("");
     }
-  }, [athlete, isOpen, existingFicha]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athlete?.id, isOpen]);
 
   // Handle Photo Upload with 72 DPI optimization
   const handleFotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -162,42 +168,79 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
     diasRestantes = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
   }
 
+  const parseOptionalFloat = (val: string): number | undefined => {
+    if (!val || !val.trim()) return undefined;
+    const parsed = parseFloat(val);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!athlete) return;
+    if (!athlete || isSaving) return;
+    setFormError("");
+
+    const parsedPeso = parseFloat(pesoKg);
+    const parsedAltura = parseFloat(alturaCm);
+
+    if (!fechaInicio) {
+      const msg = "Ingresa la Fecha de Inicio antes de guardar la ficha.";
+      setFormError(msg);
+      showToast(msg, "warning");
+      return;
+    }
+    if (!fechaChequeo) {
+      const msg = "Ingresa la fecha del Próximo Chequeo antes de guardar.";
+      setFormError(msg);
+      showToast(msg, "warning");
+      return;
+    }
+    if (!Number.isFinite(parsedPeso) || parsedPeso <= 0) {
+      const msg = "Ingresa un Peso Actual válido (en kg) para guardar la ficha.";
+      setFormError(msg);
+      showToast(msg, "warning");
+      return;
+    }
+    if (!Number.isFinite(parsedAltura) || parsedAltura <= 0) {
+      const msg = "Ingresa una Altura válida (en cm) para guardar la ficha.";
+      setFormError(msg);
+      showToast(msg, "warning");
+      return;
+    }
 
     const payload: FichaProgreso = {
       id: existingFicha ? existingFicha.id : `fp_${athlete.id}_${Date.now()}`,
       id_cliente: athlete.id,
-      id_entrenador: currentUser?.id || "entrenador1",
-      fecha_inicio: fechaInicio || new Date().toISOString().split("T")[0],
-      fecha_chequeo: fechaChequeo || new Date().toISOString().split("T")[0],
-      peso_kg: parseFloat(pesoKg) || 0,
-      altura_cm: parseFloat(alturaCm) || 0,
-      grasa_porcentaje: grasaPorcentaje ? parseFloat(grasaPorcentaje) : undefined,
-      musculo_porcentaje: musculoPorcentaje ? parseFloat(musculoPorcentaje) : undefined,
-      pecho_cm: pechoCm ? parseFloat(pechoCm) : undefined,
-      cintura_cm: cinturaCm ? parseFloat(cinturaCm) : undefined,
-      cadera_cm: caderaCm ? parseFloat(caderaCm) : undefined,
-      brazo_cm: brazoCm ? parseFloat(brazoCm) : undefined,
-      muslo_cm: musloCm ? parseFloat(musloCm) : undefined,
-      pantorrilla_cm: pantorrillaCm ? parseFloat(pantorrillaCm) : undefined,
+      dni_cliente: athlete.dni,
+      id_entrenador: currentUser?.id || existingFicha?.id_entrenador || "entrenador1",
+      fecha_inicio: fechaInicio,
+      fecha_chequeo: fechaChequeo,
+      peso_kg: parsedPeso,
+      altura_cm: parsedAltura,
+      grasa_porcentaje: parseOptionalFloat(grasaPorcentaje),
+      musculo_porcentaje: parseOptionalFloat(musculoPorcentaje),
+      pecho_cm: parseOptionalFloat(pechoCm),
+      cintura_cm: parseOptionalFloat(cinturaCm),
+      cadera_cm: parseOptionalFloat(caderaCm),
+      brazo_cm: parseOptionalFloat(brazoCm),
+      muslo_cm: parseOptionalFloat(musloCm),
+      pantorrilla_cm: parseOptionalFloat(pantorrillaCm),
       objetivo_principal: objetivo,
       nivel,
-      adherencia_porcentaje: adherencia ? parseFloat(adherencia) : 90,
+      adherencia_porcentaje: parseOptionalFloat(adherencia) ?? 90,
       notas_entrenador: notas,
       foto_url: fotoUrl || undefined,
       foto_nombre: fotoNombre || undefined,
       fecha_actualizacion: new Date().toISOString().split("T")[0],
     };
 
+    setIsSaving(true);
     try {
       if (existingFicha) {
         await updateFichaProgreso(payload);
-        showToast("Ficha de progreso actualizada", "success");
+        showToast("Ficha de progreso actualizada en la nube", "success");
       } else {
         await addFichaProgreso(payload);
-        showToast("Ficha inicial creada", "success");
+        showToast("Ficha inicial creada y habilitada para el atleta", "success");
       }
 
       setSavedSuccess(true);
@@ -207,7 +250,11 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
       }, 1000);
     } catch (err) {
       console.error("Error guardando ficha:", err);
-      showToast("No se pudo guardar la ficha. Intenta nuevamente.", "error");
+      const errMsg = "No se pudo guardar la ficha en la nube. Verifica tu conexión o reduce el tamaño de la foto e intenta nuevamente.";
+      setFormError(errMsg);
+      showToast("No se pudo guardar la ficha en la nube.", "error");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -263,7 +310,7 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
             </NeuButton>
           </div>
 
-          <form onSubmit={handleSave} className="flex flex-col gap-4 pb-12">
+          <form onSubmit={handleSave} noValidate className="flex flex-col gap-4 pb-12">
             {/* Informative banner about Ficha Inicial requirement */}
             {!existingFicha && (
               <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 flex items-start gap-2.5 text-xs">
@@ -642,15 +689,28 @@ export function AthleteProgressModal({ isOpen, onClose, athlete }: Props) {
               )}
             </NeuCard>
 
+            {formError && (
+              <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             {/* Save Button */}
             <NeuButton
               type="submit"
+              disabled={isSaving || isProcessingFoto}
               variant={savedSuccess ? "secondary" : "primary"}
               className={`h-12 font-bold text-base flex items-center justify-center gap-2 transition-all ${
                 savedSuccess ? "bg-emerald-600 text-white border-emerald-600 hover:text-white shadow-md" : ""
               }`}
             >
-              {savedSuccess ? (
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Guardando en la nube...</span>
+                </>
+              ) : savedSuccess ? (
                 <>
                   <CheckCircle2 className="w-5 h-5 text-white" />
                   {existingFicha ? "¡Ficha Actualizada con Éxito!" : "¡Ficha Inicial Creada con Éxito!"}

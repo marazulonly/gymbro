@@ -153,6 +153,7 @@ export interface RevisionSemanal {
 export interface FichaProgreso {
   id: string;
   id_cliente: string;
+  dni_cliente?: string;
   id_entrenador?: string;
   fecha_inicio: string; // YYYY-MM-DD
   fecha_chequeo: string; // YYYY-MM-DD
